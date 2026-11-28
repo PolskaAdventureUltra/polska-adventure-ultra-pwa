@@ -406,6 +406,18 @@ const TRANSLATIONS = {
     chStatEta: "meta ok.",
     eventsTitle: "📅 Wydarzenia",
     eventsHint: "Wspólne treningi, spływy i rajdy. Kliknij „Biorę udział”, żeby organizator wiedział, ilu osób się spodziewać. Możesz też utworzyć własne wydarzenie i zaprosić na nie wybrane osoby kodem.",
+    annBannerTitle: "📣 Organizator zaprasza",
+    annSeeBtn: "ZOBACZ W AKTYWNOŚCI",
+    annCloseLabel: "Zamknij",
+    annAnnounceBtn: "📣 Ogłoś wszystkim",
+    annAnnouncedBtn: "📣 Ogłoszone · cofnij",
+    annBadge: "📣 Zaproszenie od organizatora",
+    confirmAnnounce: "Ogłosić to wydarzenie wszystkim? Każdy użytkownik zobaczy pasek z zaproszeniem i kropkę przy Aktywności, a w aplikacji ze sklepu dostanie powiadomienie, gdy aplikacja będzie działać.",
+    confirmUnannounce: "Cofnąć ogłoszenie? Pasek z zaproszeniem zniknie u wszystkich (samo wydarzenie zostaje).",
+    annDone: "Ogłoszone! Użytkownicy zobaczą zaproszenie przy najbliższym otwarciu aplikacji.",
+    annFailed: "Nie udało się — ogłosić można tylko wydarzenie dla wszystkich, które jeszcze się nie zaczęło (tylko superadmin).",
+    annNotifTitle: "📣 Nowe wydarzenie",
+    annStatus: (title) => `📣 Nowe wydarzenie: ${title}`,
     eventVisibilityLabel: "Kto zobaczy wydarzenie?",
     eventVisPublic: "Wszyscy — wydarzenie organizatora",
     eventVisPrivate: "Tylko osoby z kodem — wydarzenie prywatne",
@@ -1146,6 +1158,18 @@ const TRANSLATIONS = {
     chStatEta: "finish ~",
     eventsTitle: "📅 Events",
     eventsHint: "Group trainings, kayak trips and races. Tap “I'm going” so the organiser knows how many people to expect. You can also create your own event and invite chosen people with a code.",
+    annBannerTitle: "📣 The organiser invites you",
+    annSeeBtn: "SEE IN ACTIVITY",
+    annCloseLabel: "Close",
+    annAnnounceBtn: "📣 Announce to everyone",
+    annAnnouncedBtn: "📣 Announced · undo",
+    annBadge: "📣 Invitation from the organiser",
+    confirmAnnounce: "Announce this event to everyone? Every user will see an invitation bar and a dot on Activity, and the store app will show a notification while it is running.",
+    confirmUnannounce: "Withdraw the announcement? The invitation bar will disappear for everyone (the event itself stays).",
+    annDone: "Announced! Users will see the invitation next time they open the app.",
+    annFailed: "That didn't work — only an event for everyone that hasn't started yet can be announced (superadmin only).",
+    annNotifTitle: "📣 New event",
+    annStatus: (title) => `📣 New event: ${title}`,
     eventVisibilityLabel: "Who will see the event?",
     eventVisPublic: "Everyone — organiser event",
     eventVisPrivate: "Only people with the code — private event",
@@ -1571,6 +1595,9 @@ function applyLanguage() {
   if (isNativeApp()) document.querySelector('[data-i18n="recIntro"]').textContent = dict.recIntroNative;
   document.getElementById("samsungHintText").textContent = dict.samsungHintText;
   document.getElementById("samsungHintClose").setAttribute("aria-label", dict.hintCloseLabel);
+  const annClose = document.getElementById("annCloseBtn");
+  if (annClose) annClose.setAttribute("aria-label", dict.annCloseLabel);
+  if (typeof renderAnnouncements === "function" && document.getElementById("mainApp")) renderAnnouncements();
   hideTrainHint();
   clearFieldState("dist");
   clearFieldState("time");
@@ -1597,7 +1624,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "125";
+const APP_BUILD = "126";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -1726,6 +1753,7 @@ function showMainApp() {
   if (rec) recInitMap();
   checkBackupReminder();
   handlePendingEventCode();
+  renderAnnouncements();
 }
 
 function tryLogin() {
@@ -3000,7 +3028,162 @@ async function chMsgDelete(id) {
 }
 
 function chMsgMaybePoll() {
+  annMaybePoll();
   if (Date.now() - chMsgLastFetch >= CH_MSG_POLL_MS) fetchChallengeMessages();
+}
+
+// --- Ogłoszenia wydarzeń (superadmin „📣 Ogłoś wszystkim”) ---
+// Każdy widzi pasek z zaproszeniem i kropkę na Aktywności; nowe ogłoszenie = wibracja, powiadomienie
+// (apka natywna, zgaszony ekran) i status w nagrywaniu. Przy pierwszym pobraniu bez alarmu - tylko pasek.
+const ANN_CACHE_KEY = "pau_ann";
+const ANN_SEEN_KEY = "pau_ann_seen";         // announced_at najnowszego zobaczonego
+const ANN_NOTIFIED_KEY = "pau_ann_notified"; // announced_at najnowszego, o którym powiadomiliśmy
+const ANN_NOTIF_ID = 7310;
+let annList = [];
+let annLastFetch = 0;
+let annFetching = false;
+
+function annLoadCache() {
+  try {
+    const v = JSON.parse(localStorage.getItem(ANN_CACHE_KEY));
+    annList = Array.isArray(v) ? v : [];
+  } catch (e) {
+    annList = [];
+  }
+}
+
+function annActive() {
+  const now = Date.now();
+  return annList.filter((a) => a && a.announced_at && Date.parse(a.starts_at) > now);
+}
+
+function annUnseen() {
+  const seen = localStorage.getItem(ANN_SEEN_KEY) || "";
+  return annActive().filter((a) => a.announced_at > seen);
+}
+
+function annIsAnnounced(id) {
+  return annActive().some((a) => a.id === id);
+}
+
+async function fetchAnnouncements() {
+  if (annFetching || !isCommunityConfigured()) return;
+  annFetching = true;
+  annLastFetch = Date.now();
+  try {
+    const rows = await rpc("list_event_announcements");
+    annList = Array.isArray(rows) ? rows : [];
+    try { localStorage.setItem(ANN_CACHE_KEY, JSON.stringify(annList)); } catch (e) { /* brak miejsca */ }
+    annCheckNew();
+  } catch (e) {
+    /* bez internetu albo SQL niewklejony - zostaje poprzedni stan */
+  } finally {
+    annFetching = false;
+  }
+  renderAnnouncements();
+}
+
+function annMaybePoll() {
+  if (Date.now() - annLastFetch >= CH_MSG_POLL_MS) fetchAnnouncements();
+}
+
+function annCheckNew() {
+  const list = annActive();
+  if (!list.length) return;
+  const newest = list.reduce((a, x) => (x.announced_at > a ? x.announced_at : a), "");
+  const notified = localStorage.getItem(ANN_NOTIFIED_KEY);
+  localStorage.setItem(ANN_NOTIFIED_KEY, newest > (notified || "") ? newest : notified);
+  if (!notified) return;
+  const fresh = list.filter((a) => a.announced_at > notified);
+  if (!fresh.length) return;
+  const dict = t();
+  navVibrate([200, 100, 200]);
+  if (isNativeApp() && document.visibilityState === "hidden") {
+    try {
+      navEnsureChannel().then(() => capPlugin("LocalNotifications").schedule({
+        notifications: fresh.slice(0, 2).map((a, i) => ({
+          id: ANN_NOTIF_ID + i,
+          title: dict.annNotifTitle,
+          body: `${a.title} · ${annWhen(a)} · ${a.place}`.slice(0, 300),
+          channelId: NAV_CHANNEL_ID,
+        })),
+      })).catch(() => {});
+    } catch (e) { /* brak wtyczki */ }
+  }
+  if (rec) recSetStatus(dict.annStatus(String(fresh[0].title).slice(0, 80)), false, 30000);
+}
+
+function annWhen(a) {
+  return new Date(a.starts_at).toLocaleString(t().dateLocale, {
+    weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function renderAnnouncements() {
+  const dict = t();
+  const unseen = annUnseen();
+  const tabBtn = document.getElementById("tabActivityBtn");
+  if (tabBtn) tabBtn.classList.toggle("has-dot", isCommunityConfigured() && unseen.length > 0);
+  const banner = document.getElementById("annBanner");
+  if (!banner) return;
+  const mainVisible = document.getElementById("mainApp").style.display !== "none";
+  if (!unseen.length || !mainVisible) {
+    banner.hidden = true;
+    return;
+  }
+  document.getElementById("annText").innerHTML = `<b>${dict.annBannerTitle}</b><br>` +
+    unseen.slice(0, 3).map((a) => `${escapeXml(a.title)} · ${escapeXml(annWhen(a))} · 📍 ${escapeXml(a.place)}`).join("<br>");
+  banner.hidden = false;
+}
+
+function annMarkSeen() {
+  const list = annActive();
+  if (list.length) {
+    const newest = list.reduce((a, x) => (x.announced_at > a ? x.announced_at : a), "");
+    if (newest > (localStorage.getItem(ANN_SEEN_KEY) || "")) localStorage.setItem(ANN_SEEN_KEY, newest);
+  }
+  renderAnnouncements();
+}
+
+function isSuperadminNow() {
+  return Boolean(getAdminKey() && chMsgState && chMsgState.superadmin);
+}
+
+async function toggleAnnounceEvent(ev) {
+  const dict = t();
+  const on = !annIsAnnounced(ev.id);
+  if (!confirm(on ? dict.confirmAnnounce : dict.confirmUnannounce)) return;
+  try {
+    if ((await rpc("admin_announce_event", { p_admin_key: getAdminKey(), p_id: ev.id, p_on: on })) !== true) {
+      alert(dict.annFailed);
+      return;
+    }
+  } catch (e) {
+    alert(dict.annFailed);
+    return;
+  }
+  await fetchAnnouncements();
+  annMarkSeen(); // własnego ogłoszenia nie pokazujemy sobie jako nowego
+  if (on) alert(dict.annDone);
+  renderEvents();
+}
+
+function initAnnouncements() {
+  annLoadCache();
+  renderAnnouncements();
+  const seeBtn = document.getElementById("annSeeBtn");
+  if (seeBtn) seeBtn.addEventListener("click", () => {
+    showTab("activity");
+    refreshActivityTab();
+    annMarkSeen();
+  });
+  const closeBtn = document.getElementById("annCloseBtn");
+  if (closeBtn) closeBtn.addEventListener("click", annMarkSeen);
+  document.getElementById("tabActivityBtn").addEventListener("click", annMarkSeen);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - annLastFetch > 60000) fetchAnnouncements();
+  });
+  fetchAnnouncements();
 }
 
 function initChallengeMessages() {
@@ -5334,6 +5517,9 @@ function eventItemHtml(ev, index, ctx) {
   const del = canDelete ? `<button class="delete-btn" data-index="${index}" title="${dict.deleteTitle}">🗑</button>` : "";
   const invite = ev.is_private && ev.code && active
     ? `<button class="invite-btn" data-index="${index}">${dict.eventInviteBtn}</button>` : "";
+  const announced = !ev.is_private && annIsAnnounced(ev.id);
+  const announce = isSuperadminNow() && !ev.is_private && !ev.is_test && start.getTime() > now
+    ? `<button class="announce-btn" data-index="${index}">${announced ? dict.annAnnouncedBtn : dict.annAnnounceBtn}</button>` : "";
   const forget = ev.is_private && !ev.is_owner
     ? `<button class="forget-btn" data-index="${index}">${dict.eventForgetBtn}</button>` : "";
   const privateBadge = !ev.is_private ? "" :
@@ -5358,10 +5544,11 @@ function eventItemHtml(ev, index, ctx) {
     `<div class="event-title"><b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)}</div>` +
     (ev.is_test ? `<div class="event-test-badge">${dict.eventTestBadge}</div>` : "") +
     privateBadge +
+    (announced ? `<div class="event-ann-badge">${dict.annBadge}</div>` : "") +
     `<div class="hint-text">📍 ${escapeXml(ev.place)}</div>` +
     (isDone ? eventResultLine(ev.id, doneMap[ev.id], dict) : "") +
     (active && ev.description ? `<div class="event-desc">${escapeXml(ev.description)}</div>` : "") +
-    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${forget}${del}</div>` +
+    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${announce}${forget}${del}</div>` +
     `</div>`;
 }
 
@@ -5397,6 +5584,7 @@ function renderEvents() {
   on(".results-btn", showEventResults);
   on(".invite-btn", showEventInvite);
   on(".forget-btn", forgetPrivateEvent);
+  on(".announce-btn", toggleAnnounceEvent);
   listEl.querySelectorAll(".done-remove-btn").forEach((btn) => {
     btn.addEventListener("click", () => removeEventDone(btn.dataset.id));
   });
@@ -8661,6 +8849,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initLook();
   initRecorder();
   initChallengeMessages();
+  initAnnouncements();
   initTrainModes();
   initSamsungHint();
   initNativeUpdates();
