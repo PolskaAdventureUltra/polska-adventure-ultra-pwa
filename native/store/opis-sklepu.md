@@ -58,6 +58,9 @@ Privacy: your trainings, routes and PIN are stored only on your phone. Only what
 - **Informacje o aplikacji i wydajności / Identyfikatory urządzenia**: losowy identyfikator do anonimowych statystyk, **opcjonalny** (zgoda), cel: *Statystyki*.
 - **Imię/nick** (Dane osobowe → Imię): nick przy udostępnianiu, **opcjonalny**, cel: *Funkcje aplikacji*.
 - **Zdrowie i fitness → Fitness**: dystans/czas/kroki udostępnionych treningów, **opcjonalne**, cel: *Funkcje aplikacji*.
+- **Aktywność w aplikacji → Inne treści generowane przez użytkowników** (od wersji 125): prywatne wydarzenia tworzone przez
+  uczestników (nazwa, termin, miejsce zbiórki, opis, link), **opcjonalne**, cel: *Funkcje aplikacji*; widoczne tylko dla osób z kodem;
+  nie udostępniane firmom trzecim. Zaproszenia (SMS/e-mail) wysyła użytkownik sam ze swojej aplikacji — nie zbieramy numerów ani adresów.
 - Reklamy: **Nie**. Konto/logowanie: **Nie** (tylko lokalny PIN).
 
 ## Ściąga: deklaracja uprawnień

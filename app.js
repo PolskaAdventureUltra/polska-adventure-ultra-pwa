@@ -18,6 +18,8 @@ const NICK_KEY = "pau_nick";
 const ROUTE_SHARE_TOKENS_KEY = "pau_route_share_tokens"; // { idTrasy: tokenUsuwania }
 const EVENT_TOKENS_KEY = "pau_event_tokens";     // { idWydarzenia: tokenZapisu }
 const EVENTS_DONE_KEY = "pau_events_done";       // { idWydarzenia: { title, disc, starts_at, done_at } } - tylko na telefonie
+const PRIVATE_EVENTS_KEY = "pau_private_events";  // { idWydarzenia: { code } } - prywatne wydarzenia (własne i z kodu)
+const PRIVATE_OWNER_TOKEN_KEY = "pau_private_owner_token"; // losowy token twórcy prywatnych wydarzeń (w bazie tylko hash)
 const ADMIN_KEY_KEY = "pau_admin_key";           // klucz organizatora (tylko na telefonie administratora)
 const CHALLENGE_INVITE_KEY = "pau_challenge_invite"; // kod zaproszenia: dołączenie przed oficjalnymi zapisami
 const CHALLENGE_INVITE_TOKEN_KEY = "pau_challenge_invite_token"; // losowy token urządzenia, do którego przypisano kod
@@ -403,7 +405,43 @@ const TRANSLATIONS = {
     chStatAvg: "km dziennie",
     chStatEta: "meta ok.",
     eventsTitle: "📅 Wydarzenia",
-    eventsHint: "Wspólne treningi, spływy i rajdy. Kliknij „Biorę udział”, żeby organizator wiedział, ilu osób się spodziewać.",
+    eventsHint: "Wspólne treningi, spływy i rajdy. Kliknij „Biorę udział”, żeby organizator wiedział, ilu osób się spodziewać. Możesz też utworzyć własne wydarzenie i zaprosić na nie wybrane osoby kodem.",
+    eventVisibilityLabel: "Kto zobaczy wydarzenie?",
+    eventVisPublic: "Wszyscy — wydarzenie organizatora",
+    eventVisPrivate: "Tylko osoby z kodem — wydarzenie prywatne",
+    eventCodeLabel: "Kod zaproszenia (wymyśl sam)",
+    eventCodeHint: "Min. 8 znaków: litery bez polskich znaków, cyfry, myślnik (np. SPLYW-WIEPRZ-25). Wielkość liter i spacje nie mają znaczenia. Wydarzenie zobaczysz tylko Ty i osoby, którym wyślesz kod (SMS-em albo mailem).",
+    eventCodeInvalid: "Kod musi mieć 8–30 znaków: litery A–Z (bez polskich znaków), cyfry albo myślnik.",
+    eventCodeTaken: "Ten kod jest już zajęty — wymyśl inny.",
+    eventTooMany: "Masz już 10 aktywnych prywatnych wydarzeń — usuń któreś, zanim dodasz nowe.",
+    eventDateInvalid: "Wydarzenie musi się odbyć w przyszłości (najpóźniej za ok. rok).",
+    eventRateLimit: "Za dużo prób w tej chwili — spróbuj ponownie za minutę.",
+    eventPrivatePublished: "Wydarzenie utworzone! Widzisz je tylko Ty — teraz zaproś uczestników.",
+    eventJoinCodeBtn: "🔑 MAM KOD WYDARZENIA",
+    promptEventCode: "Wpisz kod wydarzenia, który dostałeś:",
+    eventCodeNotFound: "Nie ma wydarzenia z takim kodem (albo już się skończyło). Sprawdź pisownię.",
+    eventCodeAdded: (title) => `Dodano wydarzenie „${title}” — znajdziesz je na liście wydarzeń.`,
+    eventCodeAlready: "To wydarzenie jest już na Twojej liście.",
+    eventCodeFromLink: (code) => `Otworzyłeś zaproszenie z kodem ${code}. Dodać to wydarzenie do swojej listy?`,
+    eventPrivateBadgeOwner: (code) => `🔒 Prywatne — Twoje · kod: <b>${code}</b>`,
+    eventPrivateBadgeOwnerNoCode: "🔒 Prywatne — Twoje",
+    eventPrivateBadgeGuest: "🔒 Prywatne — z zaproszenia",
+    eventInviteBtn: "📨 Zaproś",
+    eventForgetBtn: "✕ Usuń z mojej listy",
+    confirmForgetEvent: "Usunąć to wydarzenie ze swojej listy? Wrócisz do niego, wpisując kod ponownie.",
+    confirmDeletePrivateEvent: "Usunąć to wydarzenie? Zniknie też u wszystkich zaproszonych.",
+    eventInviteTitle: "📨 Zaproś na wydarzenie",
+    eventInviteIntro: (code) => `Kod: <b>${code}</b>. Wyślij zaproszenie — odbiorca otworzy link albo wpisze kod w Aktywność → „🔑 Mam kod wydarzenia”.`,
+    eventInviteSms: "💬 SMS",
+    eventInviteMail: "✉️ E-mail",
+    eventInviteOther: "📤 Inna aplikacja (WhatsApp, Messenger…)",
+    eventInviteCopy: "📋 Kopiuj zaproszenie",
+    eventInviteCopied: "Zaproszenie skopiowane — wklej je w wiadomości.",
+    eventInviteSubject: (title) => `Zaproszenie: ${title}`,
+    eventInviteText: (title, when, place, code, url) =>
+      `Zapraszam na wydarzenie „${title}” — ${when}, ${place}.\n\n` +
+      `Otwórz link, żeby dołączyć w aplikacji Polska Adventure Ultra:\n${url}\n\n` +
+      `albo wpisz kod ${code} w zakładce Aktywność → „🔑 Mam kod wydarzenia”.`,
     noEvents: "Brak zaplanowanych wydarzeń — zajrzyj później.",
     eventTestBadge: "🧪 Wydarzenie testowe — widzą je tylko organizatorzy",
     optMulti: "Multisport",
@@ -422,6 +460,7 @@ const TRANSLATIONS = {
     adminKeyInvalid: "Nieprawidłowy klucz organizatora.",
     adminLoggedIn: "Tryb organizatora włączony — możesz dodawać i usuwać wydarzenia.",
     eventMissingFields: "Uzupełnij nazwę, datę i godzinę oraz miejsce zbiórki.",
+    eventCodeMissing: "Wpisz kod zaproszenia (min. 8 znaków).",
     eventLinkInvalid: "Link musi zaczynać się od https://",
     eventPublished: "Wydarzenie opublikowane!",
     deleteEventNotOwner: "Możesz usuwać tylko wydarzenia dodane przez siebie.",
@@ -732,6 +771,7 @@ const TRANSLATIONS = {
         <li><b>Udostępnione aktywności</b> (tylko te, które sam udostępnisz): nick, dyscyplina, data, dystans, czas, liczba kroków (bieg, trekking) i trasa (z wysokością n.p.m., jeśli trening ją ma) bez pierwszych/ostatnich 300 m. Nie są powiązane z identyfikatorem urządzenia. Przechowywane do czasu, aż je usuniesz. Widoczne dla wszystkich użytkowników aplikacji.</li>
         <li><b>Postęp w wyzwaniu 4000 km</b> (tylko jeśli się na to zgodzisz): nick, data startu i przebyte kilometry w biegu, na rowerze i w kajaku — bez tras i szczegółów treningów. Powiązane z losowym tokenem z Twojego telefonu (w bazie tylko jego hash), nie z identyfikatorem urządzenia. Widoczne dla organizatora, a dla pozostałych użytkowników dopiero po udostępnieniu listy przez organizatora. Usuwane od razu po wyłączeniu zgody lub rezygnacji z wyzwania.</li>
         <li><b>Udostępnione trasy</b> (tylko te, które sam udostępnisz): nick, nazwa trasy, rodzaj, dystans i cała trasa. Nie są powiązane z identyfikatorem urządzenia. Przechowywane do czasu, aż je usuniesz. Widoczne dla wszystkich i możliwe do pobrania przez innych użytkowników.</li>
+        <li><b>Prywatne wydarzenia</b> (tylko te, które sam utworzysz): nazwa, dyscyplina, termin, miejsce zbiórki (opcjonalnie punkt na mapie), opis i link, a także skrót (hash) kodu zaproszenia i losowego znacznika z Twojego telefonu — bez nicku i identyfikatora urządzenia. Widoczne wyłącznie dla Ciebie i osób, które wpiszą kod (sam decydujesz, komu go wyślesz). Zaproszenie wysyłasz sam — SMS-em, mailem lub inną aplikacją; aplikacja nie zbiera numerów telefonów ani adresów e-mail. Usuwane, gdy je usuniesz, najpóźniej 30 dni po terminie.</li>
         <li><b>Zapisy na wydarzenia</b> (tylko gdy klikniesz „Biorę udział”): wyłącznie skrót (hash) losowego znacznika zapisanego na Twoim telefonie — bez nicku i identyfikatora urządzenia. Służy do policzenia chętnych i umożliwia wypisanie się. Usuwany po wypisaniu się albo razem z wydarzeniem, najpóźniej 30 dni po jego terminie.</li>
         <li><b>Ukończenie wydarzenia</b> (tylko gdy po kliknięciu „Zrobione” wybierzesz „pokaż wszystkim”): skrót (hash) losowego znacznika z Twojego telefonu, a po zapisaniu treningu także Twój wynik: dystans, czas, profil wysokości (wysokość względem przebytych kilometrów — bez współrzędnych i mapy trasy) oraz nick, jeśli wybrałeś „Pokaż z nickiem”. Służy do pokazania liczby osób, które ukończyły wydarzenie, i listy wyników. Usunięcie treningu z Historii usuwa też wynik z serwera. Usuwany po cofnięciu albo razem z wydarzeniem, najpóźniej 30 dni po jego terminie.</li>
       </ul>
@@ -1105,7 +1145,43 @@ const TRANSLATIONS = {
     chStatAvg: "km per day",
     chStatEta: "finish ~",
     eventsTitle: "📅 Events",
-    eventsHint: "Group trainings, kayak trips and races. Tap “I'm going” so the organiser knows how many people to expect.",
+    eventsHint: "Group trainings, kayak trips and races. Tap “I'm going” so the organiser knows how many people to expect. You can also create your own event and invite chosen people with a code.",
+    eventVisibilityLabel: "Who will see the event?",
+    eventVisPublic: "Everyone — organiser event",
+    eventVisPrivate: "Only people with the code — private event",
+    eventCodeLabel: "Invitation code (make one up)",
+    eventCodeHint: "At least 8 characters: letters A–Z, digits, hyphen (e.g. KAYAK-TRIP-25). Case and spaces don't matter. Only you and the people you send the code to (by text or e-mail) will see the event.",
+    eventCodeInvalid: "The code must be 8–30 characters: letters A–Z, digits or hyphen.",
+    eventCodeTaken: "This code is already taken — choose another one.",
+    eventTooMany: "You already have 10 active private events — delete one before adding another.",
+    eventDateInvalid: "The event must take place in the future (at most about a year ahead).",
+    eventRateLimit: "Too many attempts right now — try again in a minute.",
+    eventPrivatePublished: "Event created! Only you can see it — now invite the participants.",
+    eventJoinCodeBtn: "🔑 I HAVE AN EVENT CODE",
+    promptEventCode: "Enter the event code you received:",
+    eventCodeNotFound: "No event with this code (or it has already ended). Check the spelling.",
+    eventCodeAdded: (title) => `Added the event “${title}” — you'll find it in the events list.`,
+    eventCodeAlready: "This event is already on your list.",
+    eventCodeFromLink: (code) => `You opened an invitation with the code ${code}. Add this event to your list?`,
+    eventPrivateBadgeOwner: (code) => `🔒 Private — yours · code: <b>${code}</b>`,
+    eventPrivateBadgeOwnerNoCode: "🔒 Private — yours",
+    eventPrivateBadgeGuest: "🔒 Private — by invitation",
+    eventInviteBtn: "📨 Invite",
+    eventForgetBtn: "✕ Remove from my list",
+    confirmForgetEvent: "Remove this event from your list? You can get it back by entering the code again.",
+    confirmDeletePrivateEvent: "Delete this event? It will also disappear for everyone you invited.",
+    eventInviteTitle: "📨 Invite to the event",
+    eventInviteIntro: (code) => `Code: <b>${code}</b>. Send the invitation — the recipient opens the link or enters the code in Activity → “🔑 I have an event code”.`,
+    eventInviteSms: "💬 Text message",
+    eventInviteMail: "✉️ E-mail",
+    eventInviteOther: "📤 Other app (WhatsApp, Messenger…)",
+    eventInviteCopy: "📋 Copy invitation",
+    eventInviteCopied: "Invitation copied — paste it into a message.",
+    eventInviteSubject: (title) => `Invitation: ${title}`,
+    eventInviteText: (title, when, place, code, url) =>
+      `Join me at “${title}” — ${when}, ${place}.\n\n` +
+      `Open the link to join in the Polska Adventure Ultra app:\n${url}\n\n` +
+      `or enter the code ${code} in the Activity tab → “🔑 I have an event code”.`,
     noEvents: "No events planned — check back later.",
     eventTestBadge: "🧪 Test event — visible to organizers only",
     optMulti: "Multisport",
@@ -1124,6 +1200,7 @@ const TRANSLATIONS = {
     adminKeyInvalid: "Invalid organiser key.",
     adminLoggedIn: "Organiser mode on — you can add and delete events.",
     eventMissingFields: "Fill in the name, date and time, and meeting point.",
+    eventCodeMissing: "Enter the invitation code (at least 8 characters).",
     eventLinkInvalid: "The link must start with https://",
     eventPublished: "Event published!",
     deleteEventNotOwner: "You can only delete events you added yourself.",
@@ -1434,6 +1511,7 @@ const TRANSLATIONS = {
         <li><b>Shared activities</b> (only those you share yourself): nickname, discipline, date, distance, time, step count (running, trekking) and the route (with altitude, if the training has it) without the first/last 300 m. Not linked to the device ID. Kept until you delete them. Visible to all app users.</li>
         <li><b>4000 km challenge progress</b> (only if you agree): nickname, start date and distance covered running, cycling and kayaking — no routes or training details. Linked to a random token from your phone (only its hash is stored), not to the device ID. Visible to the organizer, and to other users only after the organizer makes the list public. Deleted immediately when you withdraw consent or leave the challenge.</li>
         <li><b>Shared routes</b> (only those you share yourself): nickname, route name, type, distance and the whole route. Not linked to the device ID. Kept until you delete them. Visible to and downloadable by all app users.</li>
+        <li><b>Private events</b> (only those you create): name, sport, date, meeting point (optionally a point on the map), description and link, plus a hash of the invitation code and of a random marker from your phone — no nickname or device ID. Visible only to you and to people who enter the code (you decide who gets it). You send the invitation yourself — by text, e-mail or another app; the app does not collect phone numbers or e-mail addresses. Deleted when you delete them, at the latest 30 days after the event.</li>
         <li><b>Event sign-ups</b> (only when you tap “I'm going”): only a hash of a random marker stored on your phone — no nickname or device ID. Used to count participants and to let you cancel. Deleted when you cancel or together with the event, at the latest 30 days after it takes place.</li>
         <li><b>Event completions</b> (only when you choose “show everyone” after tapping “Done”): a hash of a random marker from your phone and, once you save the training, your result: distance, time, elevation profile (elevation against distance covered — no coordinates or route map) and your nickname if you chose “Show with my nickname”. Used to show how many people completed the event and the list of results. Deleting the training from your History also removes the result from the server. Deleted when you undo it or together with the event, at the latest 30 days after it takes place.</li>
       </ul>
@@ -1519,7 +1597,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "124";
+const APP_BUILD = "125";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -1647,6 +1725,7 @@ function showMainApp() {
   initCommunity();
   if (rec) recInitMap();
   checkBackupReminder();
+  handlePendingEventCode();
 }
 
 function tryLogin() {
@@ -3410,8 +3489,8 @@ function exportCsv() {
 // --- Kopia zapasowa (plik JSON z danymi z localStorage) ---
 // PIN, klucz organizatora, identyfikator urządzenia i zgoda na statystyki zostają celowo poza kopią.
 const BACKUP_FORMAT = "polska-adventure-ultra-backup";
-const BACKUP_KEYS = [HISTORY_KEY, BODY_WEIGHT_KEY, PLANNED_ROUTES_KEY, GOALS_KEY, CHALLENGE_KEY, CHALLENGE_INVITE_KEY, CHALLENGE_INVITE_TOKEN_KEY, CHALLENGE_PROGRESS_TOKEN_KEY, THEME_KEY, LANG_KEY, NICK_KEY, SHARE_TOKENS_KEY, ROUTE_SHARE_TOKENS_KEY, EVENT_TOKENS_KEY, EVENTS_DONE_KEY];
-const BACKUP_JSON_KEYS = { [HISTORY_KEY]: "array", [PLANNED_ROUTES_KEY]: "array", [GOALS_KEY]: "array", [EVENT_TOKENS_KEY]: "object", [EVENTS_DONE_KEY]: "object", [CHALLENGE_KEY]: "object", [SHARE_TOKENS_KEY]: "object", [ROUTE_SHARE_TOKENS_KEY]: "object" };
+const BACKUP_KEYS = [HISTORY_KEY, BODY_WEIGHT_KEY, PLANNED_ROUTES_KEY, GOALS_KEY, CHALLENGE_KEY, CHALLENGE_INVITE_KEY, CHALLENGE_INVITE_TOKEN_KEY, CHALLENGE_PROGRESS_TOKEN_KEY, THEME_KEY, LANG_KEY, NICK_KEY, SHARE_TOKENS_KEY, ROUTE_SHARE_TOKENS_KEY, EVENT_TOKENS_KEY, EVENTS_DONE_KEY, PRIVATE_EVENTS_KEY, PRIVATE_OWNER_TOKEN_KEY];
+const BACKUP_JSON_KEYS = { [HISTORY_KEY]: "array", [PLANNED_ROUTES_KEY]: "array", [GOALS_KEY]: "array", [EVENT_TOKENS_KEY]: "object", [EVENTS_DONE_KEY]: "object", [PRIVATE_EVENTS_KEY]: "object", [CHALLENGE_KEY]: "object", [SHARE_TOKENS_KEY]: "object", [ROUTE_SHARE_TOKENS_KEY]: "object" };
 
 async function createBackup() {
   const data = {};
@@ -4521,7 +4600,11 @@ async function rpc(fn, args) {
     headers,
     body: JSON.stringify(args || {}),
   });
-  if (!res.ok) throw new Error(`${fn}: HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(`${fn}: HTTP ${res.status}`);
+    try { err.dbMessage = String((await res.json()).message || ""); } catch (e) { err.dbMessage = ""; }
+    throw err;
+  }
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
@@ -5131,12 +5214,73 @@ async function fetchDeletableEventIds() {
 
 // Organizator dostaje też wydarzenia testowe (dodane kluczem recenzentów Google) - zwykli użytkownicy ich nie widzą.
 // list_events_v3 może jeszcze nie istnieć w bazie (SQL niewklejony) - wtedy wracamy do v2.
-async function fetchEventsList() {
+async function fetchPublicEventsList() {
   try {
     return await rpc("list_events_v3", { p_admin_key: getAdminKey() || null });
   } catch (e) {
     return rpc("list_events_v2");
   }
+}
+
+// --- Prywatne wydarzenia uczestników (widoczne tylko dla twórcy i osób z kodem) ---
+function getPrivateEvents() {
+  try {
+    const v = JSON.parse(localStorage.getItem(PRIVATE_EVENTS_KEY));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function savePrivateEvents(map) {
+  localStorage.setItem(PRIVATE_EVENTS_KEY, JSON.stringify(map));
+}
+
+function getPrivateOwnerToken(create) {
+  let token = localStorage.getItem(PRIVATE_OWNER_TOKEN_KEY);
+  if (!token && create) {
+    token = randomToken();
+    localStorage.setItem(PRIVATE_OWNER_TOKEN_KEY, token);
+  }
+  return token;
+}
+
+// Tak samo jak w bazie (pau_norm_code): bez spacji, wielkie litery.
+function normalizeEventCode(code) {
+  return String(code || "").replace(/\s+/g, "").toUpperCase();
+}
+
+function isValidEventCode(code) {
+  return /^[A-Z0-9-]{8,30}$/.test(code);
+}
+
+// Prywatne wydarzenia tego telefonu. Bez wpisanych kodów i bez tokenu twórcy - nie pytamy serwera.
+// Błąd (np. SQL jeszcze niewklejony) = pusta lista, żeby nie psuć publicznych wydarzeń.
+async function fetchPrivateEventsList() {
+  const map = getPrivateEvents();
+  const token = getPrivateOwnerToken(false);
+  const items = Object.entries(map).slice(0, 30).map(([id, v]) => ({ id, code: (v && v.code) || "" }));
+  if (items.length === 0 && !token) return [];
+  let rows;
+  try {
+    rows = (await rpc("list_private_events", { p_items: items, p_token: token || null })) || [];
+  } catch (e) {
+    return [];
+  }
+  // Wydarzenia usunięte przez twórcę albo starsze niż 7 dni znikają też z listy na telefonie.
+  const ids = new Set(rows.map((r) => r.id));
+  let changed = false;
+  Object.keys(map).forEach((id) => {
+    if (!ids.has(id)) { delete map[id]; changed = true; }
+  });
+  if (changed) savePrivateEvents(map);
+  return rows.map((r) => ({ ...r, is_private: true, code: map[r.id] ? map[r.id].code : "" }));
+}
+
+async function fetchEventsList() {
+  const [pub, priv] = await Promise.all([fetchPublicEventsList(), fetchPrivateEventsList()]);
+  return (pub || []).concat(priv)
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
 }
 
 async function refreshEvents() {
@@ -5186,8 +5330,16 @@ function eventItemHtml(ev, index, ctx) {
   const link = typeof ev.link === "string" && ev.link.startsWith("https://")
     ? `<a href="${escapeXml(ev.link)}" target="_blank" rel="noopener">${dict.eventLink}</a>`
     : "";
-  const canDelete = isAdmin && (!deletableEventIds || deletableEventIds.has(ev.id));
+  const canDelete = ev.is_private ? Boolean(ev.is_owner) : isAdmin && (!deletableEventIds || deletableEventIds.has(ev.id));
   const del = canDelete ? `<button class="delete-btn" data-index="${index}" title="${dict.deleteTitle}">🗑</button>` : "";
+  const invite = ev.is_private && ev.code && active
+    ? `<button class="invite-btn" data-index="${index}">${dict.eventInviteBtn}</button>` : "";
+  const forget = ev.is_private && !ev.is_owner
+    ? `<button class="forget-btn" data-index="${index}">${dict.eventForgetBtn}</button>` : "";
+  const privateBadge = !ev.is_private ? "" :
+    `<div class="event-private-badge">${ev.is_owner
+      ? (ev.code ? dict.eventPrivateBadgeOwner(escapeXml(ev.code)) : dict.eventPrivateBadgeOwnerNoCode)
+      : dict.eventPrivateBadgeGuest}</div>`;
   const join = active
     ? `<button class="join-btn${joined ? " joined" : ""}" data-index="${index}" title="${joined ? dict.leaveTitle : dict.joinTitle}">` +
       `${joined ? dict.joinedBtn(count) : dict.joinBtn(count)}</button>`
@@ -5201,14 +5353,15 @@ function eventItemHtml(ev, index, ctx) {
   const ics = active ? `<button class="ics-btn" data-index="${index}">${dict.eventCalendar}</button>` : "";
   const results = start.getTime() <= now && completed > 0
     ? `<button class="results-btn" data-index="${index}">${dict.eventResultsBtn(completed)}</button>` : "";
-  return `<div class="event-item${isDone ? " event-done" : ""}${active ? "" : " event-past"}">` +
+  return `<div class="event-item${isDone ? " event-done" : ""}${active ? "" : " event-past"}${ev.is_private ? " event-private" : ""}">` +
     `<div class="event-date">📅 ${escapeXml(when)}${active ? `<span class="event-countdown">${eventCountdown(start)}</span>` : ""}</div>` +
     `<div class="event-title"><b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)}</div>` +
     (ev.is_test ? `<div class="event-test-badge">${dict.eventTestBadge}</div>` : "") +
+    privateBadge +
     `<div class="hint-text">📍 ${escapeXml(ev.place)}</div>` +
     (isDone ? eventResultLine(ev.id, doneMap[ev.id], dict) : "") +
     (active && ev.description ? `<div class="event-desc">${escapeXml(ev.description)}</div>` : "") +
-    `<div class="event-actions">${join}${doneBtn}${results}${nav}${link}${ics}${del}</div>` +
+    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${forget}${del}</div>` +
     `</div>`;
 }
 
@@ -5216,8 +5369,10 @@ function renderEvents() {
   const listEl = document.getElementById("eventsList");
   const dict = t();
   const isAdmin = Boolean(getAdminKey());
-  document.getElementById("eventAddBtn").style.display =
-    isAdmin && document.getElementById("eventForm").style.display === "none" ? "block" : "none";
+  const formHidden = document.getElementById("eventForm").style.display === "none";
+  document.getElementById("eventAddBtn").style.display = formHidden ? "block" : "none";
+  const joinCodeBtn = document.getElementById("eventJoinCodeBtn");
+  if (joinCodeBtn) joinCodeBtn.style.display = formHidden ? "block" : "none";
   document.getElementById("organizerBtn").textContent = isAdmin ? dict.organizerLogout : dict.organizerLogin;
   const now = Date.now();
   const ctx = { dict, tokens: getEventTokens(), doneMap: getEventsDone(), isAdmin, now };
@@ -5240,6 +5395,8 @@ function renderEvents() {
   on(".delete-btn", deleteEvent);
   on(".done-btn", toggleEventDone);
   on(".results-btn", showEventResults);
+  on(".invite-btn", showEventInvite);
+  on(".forget-btn", forgetPrivateEvent);
   listEl.querySelectorAll(".done-remove-btn").forEach((btn) => {
     btn.addEventListener("click", () => removeEventDone(btn.dataset.id));
   });
@@ -5320,12 +5477,30 @@ async function toggleOrganizer() {
   loadChallengeBoard();
 }
 
+// Organizator wybiera: dla wszystkich albo prywatne z kodem; pozostali tworzą tylko prywatne.
+function isEventFormPrivate() {
+  if (!getAdminKey()) return true;
+  const checked = document.querySelector('input[name="eventVisibility"]:checked');
+  return Boolean(checked && checked.value === "private");
+}
+
+function updateEventFormVisibility() {
+  const visRow = document.getElementById("eventVisibilityRow");
+  const codeRow = document.getElementById("eventCodeRow");
+  if (visRow) visRow.style.display = getAdminKey() ? "block" : "none";
+  if (codeRow) codeRow.style.display = isEventFormPrivate() ? "block" : "none";
+}
+
 function showEventForm(visible) {
   document.getElementById("eventForm").style.display = visible ? "block" : "none";
   if (visible) {
-    ["eventTitle", "eventStart", "eventPlace", "eventDesc", "eventLink"].forEach((id) => {
-      document.getElementById(id).value = "";
+    ["eventTitle", "eventStart", "eventPlace", "eventDesc", "eventLink", "eventCode"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
     });
+    const pubRadio = document.querySelector('input[name="eventVisibility"][value="public"]');
+    if (pubRadio) pubRadio.checked = true;
+    updateEventFormVisibility();
     eventPoint = null;
     if (!eventMapInstance) {
       eventMapInstance = L.map("eventMap").setView([52.1, 19.4], 6);
@@ -5364,6 +5539,7 @@ async function publishEvent() {
     alert(dict.eventLinkInvalid);
     return;
   }
+  if (isEventFormPrivate()) return publishPrivateEvent(title, startValue, place, link);
   try {
     await rpc("admin_create_event", {
       p_admin_key: getAdminKey(),
@@ -5385,7 +5561,217 @@ async function publishEvent() {
   refreshEvents();
 }
 
+// Komunikat dla błędów z bazy przy prywatnych wydarzeniach.
+function privateEventErrorText(e) {
+  const dict = t();
+  const msg = (e && e.dbMessage) || "";
+  if (msg.includes("code taken")) return dict.eventCodeTaken;
+  if (msg.includes("invalid code")) return dict.eventCodeInvalid;
+  if (msg.includes("too many events")) return dict.eventTooMany;
+  if (msg.includes("invalid date")) return dict.eventDateInvalid;
+  if (msg.includes("rate limit")) return dict.eventRateLimit;
+  return dict.communityError;
+}
+
+async function publishPrivateEvent(title, startValue, place, link) {
+  const dict = t();
+  const raw = (document.getElementById("eventCode") || {}).value || "";
+  const code = normalizeEventCode(raw);
+  if (!code) {
+    alert(dict.eventCodeMissing);
+    return;
+  }
+  if (!isValidEventCode(code)) {
+    alert(dict.eventCodeInvalid);
+    return;
+  }
+  let id;
+  try {
+    id = await rpc("create_private_event", {
+      p_token: getPrivateOwnerToken(true),
+      p_code: code,
+      p_title: title,
+      p_disc: document.getElementById("eventDisc").value,
+      p_starts_at: new Date(startValue).toISOString(),
+      p_place: place,
+      p_lat: eventPoint ? Number(eventPoint.lat.toFixed(5)) : null,
+      p_lon: eventPoint ? Number(eventPoint.lon.toFixed(5)) : null,
+      p_description: document.getElementById("eventDesc").value.trim(),
+      p_link: link || null,
+    });
+  } catch (e) {
+    alert(privateEventErrorText(e));
+    return;
+  }
+  const map = getPrivateEvents();
+  if (id) map[id] = { code };
+  savePrivateEvents(map);
+  alert(dict.eventPrivatePublished);
+  showEventForm(false);
+  await refreshEvents();
+  const ev = eventsCache.find((x) => x.id === id);
+  if (ev) showEventInvite(ev);
+}
+
+// „Mam kod wydarzenia” - ręcznie albo z linku zaproszenia (?wydarzenie=KOD).
+async function addPrivateEventByCode(codeArg) {
+  const dict = t();
+  const raw = codeArg !== undefined ? codeArg : prompt(dict.promptEventCode);
+  if (!raw) return;
+  const code = normalizeEventCode(raw);
+  if (!isValidEventCode(code)) {
+    alert(dict.eventCodeNotFound);
+    return;
+  }
+  let rows;
+  try {
+    rows = (await rpc("find_private_event", { p_code: code })) || [];
+  } catch (e) {
+    alert(privateEventErrorText(e));
+    return;
+  }
+  if (rows.length === 0) {
+    alert(dict.eventCodeNotFound);
+    return;
+  }
+  const map = getPrivateEvents();
+  const { id, title } = rows[0];
+  if (map[id]) {
+    alert(dict.eventCodeAlready);
+  } else {
+    map[id] = { code };
+    savePrivateEvents(map);
+    alert(dict.eventCodeAdded(title));
+  }
+  refreshEvents();
+}
+
+async function forgetPrivateEvent(ev) {
+  if (!confirm(t().confirmForgetEvent)) return;
+  const tokens = getEventTokens();
+  if (tokens[ev.id]) {
+    try { await rpc("leave_event", { p_id: ev.id, p_token: tokens[ev.id] }); } catch (e) { /* i tak usuwamy z listy */ }
+    delete tokens[ev.id];
+    saveEventTokens(tokens);
+  }
+  const map = getPrivateEvents();
+  delete map[ev.id];
+  savePrivateEvents(map);
+  refreshEvents();
+}
+
+function privateEventInviteUrl(code) {
+  return `${APP_URL}?wydarzenie=${encodeURIComponent(code)}`;
+}
+
+function privateEventInviteText(ev) {
+  const dict = t();
+  const when = new Date(ev.starts_at).toLocaleString(dict.dateLocale, {
+    weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
+  });
+  return dict.eventInviteText(ev.title, when, ev.place, ev.code, privateEventInviteUrl(ev.code));
+}
+
+// Okno „Zaproś”: SMS, e-mail, inna aplikacja (systemowe Udostępnij), kopiowanie.
+// Aplikacja niczego nie wysyła sama - otwiera SMS / pocztę z gotowym tekstem, a odbiorcę wybiera użytkownik.
+function showEventInvite(ev) {
+  const dict = t();
+  if (!ev || !ev.code) return;
+  const text = privateEventInviteText(ev);
+  const subject = dict.eventInviteSubject(ev.title);
+  const canShare = isNativeApp() || Boolean(navigator.share);
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML =
+    `<div class="card modal-card" role="dialog" aria-modal="true" aria-labelledby="eventInviteDialogTitle">` +
+    `<h3 id="eventInviteDialogTitle">${dict.eventInviteTitle}</h3>` +
+    `<p><b>${escapeXml(ev.title)}</b></p>` +
+    `<p>${dict.eventInviteIntro(escapeXml(ev.code))}</p>` +
+    `<button class="primary" data-choice="sms">${dict.eventInviteSms}</button>` +
+    `<button data-choice="mail">${dict.eventInviteMail}</button>` +
+    (canShare ? `<button data-choice="share">${dict.eventInviteOther}</button>` : "") +
+    `<button data-choice="copy">${dict.eventInviteCopy}</button>` +
+    `<button class="link-btn" data-choice="">${dict.eventResultsClose}</button>` +
+    `</div>`;
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    overlay.remove();
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  overlay.addEventListener("click", async (e) => {
+    if (e.target === overlay) return close();
+    const btn = e.target.closest("button[data-choice]");
+    if (!btn) return;
+    const choice = btn.dataset.choice;
+    if (choice === "sms") {
+      // "sms:?&body=" działa i na Androidzie, i na iPhonie.
+      openExternalUrl(`sms:?&body=${encodeURIComponent(text)}`);
+    } else if (choice === "mail") {
+      openExternalUrl(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`);
+    } else if (choice === "share") {
+      await shareInviteText(subject, text);
+    } else if (choice === "copy") {
+      try {
+        await navigator.clipboard.writeText(text);
+        alert(dict.eventInviteCopied);
+      } catch (err) {
+        prompt(dict.eventInviteCopy, text);
+      }
+    }
+    close();
+  });
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(overlay);
+  overlay.querySelector("button.primary").focus();
+}
+
+function openExternalUrl(url) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function shareInviteText(subject, text) {
+  if (isNativeApp()) {
+    try {
+      await capPlugin("Share").share({ title: subject, text, dialogTitle: subject });
+      return;
+    } catch (e) {
+      if (/cancel/i.test(String((e && e.message) || e))) return;
+    }
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: subject, text });
+    } catch (e) { /* anulowane */ }
+  }
+}
+
+// Link zaproszenia ?wydarzenie=KOD - zapamiętany przy starcie, obsłużony po zalogowaniu PIN-em.
+let pendingEventCode = null;
+function takeEventCodeFromUrl() {
+  let code = null;
+  try { code = new URLSearchParams(window.location.search).get("wydarzenie"); } catch (e) { /* stara przeglądarka */ }
+  if (code && window.history && window.history.replaceState) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }
+  if (code) pendingEventCode = code;
+}
+
+function handlePendingEventCode() {
+  if (!pendingEventCode || !isCommunityConfigured()) return;
+  const code = normalizeEventCode(pendingEventCode);
+  pendingEventCode = null;
+  showTab("activity");
+  refreshActivityTab();
+  if (confirm(t().eventCodeFromLink(code))) addPrivateEventByCode(code);
+}
+
 async function deleteEvent(ev) {
+  if (ev.is_private) return deletePrivateEvent(ev);
   if (!confirm(t().confirmDeleteEvent)) return;
   try {
     if ((await rpc("admin_delete_event", { p_admin_key: getAdminKey(), p_id: ev.id })) === false) {
@@ -5396,6 +5782,26 @@ async function deleteEvent(ev) {
     alert(t().deleteFailed);
     return;
   }
+  const tokens = getEventTokens();
+  delete tokens[ev.id];
+  saveEventTokens(tokens);
+  refreshEvents();
+}
+
+async function deletePrivateEvent(ev) {
+  if (!confirm(t().confirmDeletePrivateEvent)) return;
+  try {
+    if ((await rpc("delete_private_event", { p_id: ev.id, p_token: getPrivateOwnerToken(false) })) === false) {
+      alert(t().deleteFailed);
+      return;
+    }
+  } catch (e) {
+    alert(t().deleteFailed);
+    return;
+  }
+  const map = getPrivateEvents();
+  delete map[ev.id];
+  savePrivateEvents(map);
   const tokens = getEventTokens();
   delete tokens[ev.id];
   saveEventTokens(tokens);
@@ -8145,6 +8551,7 @@ function changePin() {
 
 // --- Inicjalizacja ---
 document.addEventListener("DOMContentLoaded", () => {
+  takeEventCodeFromUrl();
   // Logowanie podpinamy NAJPIERW - błąd w dalszej inicjalizacji nie może zablokować wejścia do aplikacji.
   document.getElementById("pinSubmit").addEventListener("click", tryLogin);
   document.getElementById("pinInput").addEventListener("keydown", (e) => {
@@ -8222,6 +8629,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("eventAddBtn").addEventListener("click", () => showEventForm(true));
   document.getElementById("eventCancelBtn").addEventListener("click", () => showEventForm(false));
   document.getElementById("eventSaveBtn").addEventListener("click", publishEvent);
+  const eventJoinCodeBtn = document.getElementById("eventJoinCodeBtn");
+  if (eventJoinCodeBtn) eventJoinCodeBtn.addEventListener("click", () => addPrivateEventByCode());
+  document.querySelectorAll('input[name="eventVisibility"]').forEach((el) => {
+    el.addEventListener("change", updateEventFormVisibility);
+  });
   document.getElementById("goalCancelBtn").addEventListener("click", () => showGoalForm(false));
   document.getElementById("goalSaveBtn").addEventListener("click", addGoal);
   document.getElementById("backupBtn").addEventListener("click", createBackup);

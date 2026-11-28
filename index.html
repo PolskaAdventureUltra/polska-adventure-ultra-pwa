@@ -7,7 +7,7 @@
 <title>Polska Adventure Ultra</title>
 <script>
   // Wersja strony - app.js porównuje ją ze swoją; różne = pliki z dwóch wersji (patrz app.js, APP_BUILD).
-  window.PAU_PAGE_BUILD = "124";
+  window.PAU_PAGE_BUILD = "125";
   // Diagnostyka: błędy JS zbierane od samego początku i pokazywane na ekranie logowania (#bootInfo).
   window.PAU_ERRORS = [];
   window.addEventListener("error", function (e) {
@@ -492,10 +492,20 @@
   <div id="tabActivity" class="tab-content">
     <div class="card">
       <h2 data-i18n="eventsTitle">📅 Wydarzenia</h2>
-      <p class="hint-text" data-i18n="eventsHint">Wspólne treningi, spływy i rajdy. Kliknij „Biorę udział”, żeby organizator wiedział, ilu osób się spodziewać.</p>
+      <p class="hint-text" data-i18n="eventsHint">Wspólne treningi, spływy i rajdy. Kliknij „Biorę udział”, żeby organizator wiedział, ilu osób się spodziewać. Możesz też utworzyć własne wydarzenie i zaprosić na nie wybrane osoby kodem.</p>
       <div id="eventsList"></div>
       <div id="eventForm" style="display:none">
         <h3 data-i18n="eventFormTitle">Nowe wydarzenie</h3>
+        <div id="eventVisibilityRow" style="display:none">
+          <label data-i18n="eventVisibilityLabel">Kto zobaczy wydarzenie?</label>
+          <label class="radio-row"><input type="radio" name="eventVisibility" value="public" checked> <span data-i18n="eventVisPublic">Wszyscy — wydarzenie organizatora</span></label>
+          <label class="radio-row"><input type="radio" name="eventVisibility" value="private"> <span data-i18n="eventVisPrivate">Tylko osoby z kodem — wydarzenie prywatne</span></label>
+        </div>
+        <div id="eventCodeRow">
+          <label data-i18n="eventCodeLabel">Kod zaproszenia (wymyśl sam)</label>
+          <input id="eventCode" type="text" maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false">
+          <p class="hint-text" data-i18n="eventCodeHint">Min. 8 znaków: litery bez polskich znaków, cyfry, myślnik (np. SPLYW-WIEPRZ-25). Wielkość liter i spacje nie mają znaczenia. Wydarzenie zobaczysz tylko Ty i osoby, którym wyślesz kod (SMS-em albo mailem).</p>
+        </div>
         <label data-i18n="eventTitleLabel">Nazwa</label>
         <input id="eventTitle" type="text" maxlength="80">
         <label data-i18n="labelDiscipline">Dyscyplina</label>
@@ -525,6 +535,7 @@
         </div>
       </div>
       <button id="eventAddBtn" style="display:none" data-i18n="eventAddBtn">＋ DODAJ WYDARZENIE</button>
+      <button id="eventJoinCodeBtn" style="display:none" data-i18n="eventJoinCodeBtn">🔑 MAM KOD WYDARZENIA</button>
       <button class="link-btn" id="organizerBtn" data-i18n="organizerLogin">🔑 Organizator</button>
     </div>
 
