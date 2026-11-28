@@ -17,6 +17,7 @@ const SHARE_TOKENS_KEY = "pau_share_tokens";     // { idAktywności: tokenUsuwan
 const NICK_KEY = "pau_nick";
 const ROUTE_SHARE_TOKENS_KEY = "pau_route_share_tokens"; // { idTrasy: tokenUsuwania }
 const EVENT_TOKENS_KEY = "pau_event_tokens";     // { idWydarzenia: tokenZapisu }
+const EVENTS_KEPT_KEY = "pau_events_kept";       // { idWydarzenia: { title, disc, starts_at, place, ..., results } } - „📌 Zachowaj”, tylko na telefonie
 const EVENTS_DONE_KEY = "pau_events_done";       // { idWydarzenia: { title, disc, starts_at, done_at } } - tylko na telefonie
 const PRIVATE_EVENTS_KEY = "pau_private_events";  // { idWydarzenia: { code } } - prywatne wydarzenia (własne i z kodu)
 const PRIVATE_OWNER_TOKEN_KEY = "pau_private_owner_token"; // losowy token twórcy prywatnych wydarzeń (w bazie tylko hash)
@@ -406,6 +407,18 @@ const TRANSLATIONS = {
     chStatEta: "meta ok.",
     eventsTitle: "📅 Wydarzenia",
     eventsHint: "Wspólne treningi, spływy i rajdy. Kliknij „Biorę udział”, żeby organizator wiedział, ilu osób się spodziewać. Możesz też utworzyć własne wydarzenie i zaprosić na nie wybrane osoby kodem.",
+    annBannerTitle: "📣 Organizator zaprasza",
+    annSeeBtn: "ZOBACZ W AKTYWNOŚCI",
+    annCloseLabel: "Zamknij",
+    annAnnounceBtn: "📣 Ogłoś wszystkim",
+    annAnnouncedBtn: "📣 Ogłoszone · cofnij",
+    annBadge: "📣 Zaproszenie od organizatora",
+    confirmAnnounce: "Ogłosić to wydarzenie wszystkim? Każdy użytkownik zobaczy pasek z zaproszeniem i kropkę przy Aktywności, a w aplikacji ze sklepu dostanie powiadomienie, gdy aplikacja będzie działać.",
+    confirmUnannounce: "Cofnąć ogłoszenie? Pasek z zaproszeniem zniknie u wszystkich (samo wydarzenie zostaje).",
+    annDone: "Ogłoszone! Użytkownicy zobaczą zaproszenie przy najbliższym otwarciu aplikacji.",
+    annFailed: "Nie udało się — ogłosić można tylko wydarzenie dla wszystkich, które jeszcze się nie zaczęło (tylko superadmin).",
+    annNotifTitle: "📣 Nowe wydarzenie",
+    annStatus: (title) => `📣 Nowe wydarzenie: ${title}`,
     eventVisibilityLabel: "Kto zobaczy wydarzenie?",
     eventVisPublic: "Wszyscy — wydarzenie organizatora",
     eventVisPrivate: "Tylko osoby z kodem — wydarzenie prywatne",
@@ -500,6 +513,15 @@ const TRANSLATIONS = {
     eventsPastTitle: "🏁 Zakończone (ostatnie 7 dni)",
     eventUndoneTitle: "Kliknij, aby cofnąć",
     eventsDoneTitle: (n) => `🏅 Twoje ukończone wydarzenia (${n})`,
+    eventKeepBtn: "📌 Zachowaj",
+    eventKeptBtn: "📌 Zachowane",
+    eventKeepTitle: "Zachowaj w telefonie — opis, miejsce i wyniki zostaną też po zakończeniu wydarzenia",
+    eventUnkeepTitle: "Kliknij, aby usunąć z zachowanych",
+    eventsKeptTitle: (n) => `📌 Zachowane wydarzenia (${n})`,
+    eventKeptRemoveTitle: "Usuń z zachowanych",
+    eventMemDetails: "Szczegóły",
+    eventMemResults: (n) => `Wyniki uczestników (${n})`,
+    eventMemNoDetails: "Brak szczegółów — wydarzenie zapisane w starszej wersji aplikacji.",
     eventDoneRemoveTitle: "Usuń z listy ukończonych",
     dateLocale: "pl-PL",
     goalsTitle: "🎯 Cele",
@@ -1146,6 +1168,18 @@ const TRANSLATIONS = {
     chStatEta: "finish ~",
     eventsTitle: "📅 Events",
     eventsHint: "Group trainings, kayak trips and races. Tap “I'm going” so the organiser knows how many people to expect. You can also create your own event and invite chosen people with a code.",
+    annBannerTitle: "📣 The organiser invites you",
+    annSeeBtn: "SEE IN ACTIVITY",
+    annCloseLabel: "Close",
+    annAnnounceBtn: "📣 Announce to everyone",
+    annAnnouncedBtn: "📣 Announced · undo",
+    annBadge: "📣 Invitation from the organiser",
+    confirmAnnounce: "Announce this event to everyone? Every user will see an invitation bar and a dot on Activity, and the store app will show a notification while it is running.",
+    confirmUnannounce: "Withdraw the announcement? The invitation bar will disappear for everyone (the event itself stays).",
+    annDone: "Announced! Users will see the invitation next time they open the app.",
+    annFailed: "That didn't work — only an event for everyone that hasn't started yet can be announced (superadmin only).",
+    annNotifTitle: "📣 New event",
+    annStatus: (title) => `📣 New event: ${title}`,
     eventVisibilityLabel: "Who will see the event?",
     eventVisPublic: "Everyone — organiser event",
     eventVisPrivate: "Only people with the code — private event",
@@ -1240,6 +1274,15 @@ const TRANSLATIONS = {
     eventsPastTitle: "🏁 Finished (last 7 days)",
     eventUndoneTitle: "Tap to undo",
     eventsDoneTitle: (n) => `🏅 Your completed events (${n})`,
+    eventKeepBtn: "📌 Keep",
+    eventKeptBtn: "📌 Kept",
+    eventKeepTitle: "Keep on this phone — description, place and results stay after the event ends",
+    eventUnkeepTitle: "Tap to remove from kept events",
+    eventsKeptTitle: (n) => `📌 Kept events (${n})`,
+    eventKeptRemoveTitle: "Remove from kept events",
+    eventMemDetails: "Details",
+    eventMemResults: (n) => `Participants' results (${n})`,
+    eventMemNoDetails: "No details — this event was saved by an older version of the app.",
     eventDoneRemoveTitle: "Remove from completed events",
     dateLocale: "en-GB",
     goalsTitle: "🎯 Goals",
@@ -1571,6 +1614,9 @@ function applyLanguage() {
   if (isNativeApp()) document.querySelector('[data-i18n="recIntro"]').textContent = dict.recIntroNative;
   document.getElementById("samsungHintText").textContent = dict.samsungHintText;
   document.getElementById("samsungHintClose").setAttribute("aria-label", dict.hintCloseLabel);
+  const annClose = document.getElementById("annCloseBtn");
+  if (annClose) annClose.setAttribute("aria-label", dict.annCloseLabel);
+  if (typeof renderAnnouncements === "function" && document.getElementById("mainApp")) renderAnnouncements();
   hideTrainHint();
   clearFieldState("dist");
   clearFieldState("time");
@@ -1597,7 +1643,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "125";
+const APP_BUILD = "127";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -1726,6 +1772,7 @@ function showMainApp() {
   if (rec) recInitMap();
   checkBackupReminder();
   handlePendingEventCode();
+  renderAnnouncements();
 }
 
 function tryLogin() {
@@ -3000,7 +3047,162 @@ async function chMsgDelete(id) {
 }
 
 function chMsgMaybePoll() {
+  annMaybePoll();
   if (Date.now() - chMsgLastFetch >= CH_MSG_POLL_MS) fetchChallengeMessages();
+}
+
+// --- Ogłoszenia wydarzeń (superadmin „📣 Ogłoś wszystkim”) ---
+// Każdy widzi pasek z zaproszeniem i kropkę na Aktywności; nowe ogłoszenie = wibracja, powiadomienie
+// (apka natywna, zgaszony ekran) i status w nagrywaniu. Przy pierwszym pobraniu bez alarmu - tylko pasek.
+const ANN_CACHE_KEY = "pau_ann";
+const ANN_SEEN_KEY = "pau_ann_seen";         // announced_at najnowszego zobaczonego
+const ANN_NOTIFIED_KEY = "pau_ann_notified"; // announced_at najnowszego, o którym powiadomiliśmy
+const ANN_NOTIF_ID = 7310;
+let annList = [];
+let annLastFetch = 0;
+let annFetching = false;
+
+function annLoadCache() {
+  try {
+    const v = JSON.parse(localStorage.getItem(ANN_CACHE_KEY));
+    annList = Array.isArray(v) ? v : [];
+  } catch (e) {
+    annList = [];
+  }
+}
+
+function annActive() {
+  const now = Date.now();
+  return annList.filter((a) => a && a.announced_at && Date.parse(a.starts_at) > now);
+}
+
+function annUnseen() {
+  const seen = localStorage.getItem(ANN_SEEN_KEY) || "";
+  return annActive().filter((a) => a.announced_at > seen);
+}
+
+function annIsAnnounced(id) {
+  return annActive().some((a) => a.id === id);
+}
+
+async function fetchAnnouncements() {
+  if (annFetching || !isCommunityConfigured()) return;
+  annFetching = true;
+  annLastFetch = Date.now();
+  try {
+    const rows = await rpc("list_event_announcements");
+    annList = Array.isArray(rows) ? rows : [];
+    try { localStorage.setItem(ANN_CACHE_KEY, JSON.stringify(annList)); } catch (e) { /* brak miejsca */ }
+    annCheckNew();
+  } catch (e) {
+    /* bez internetu albo SQL niewklejony - zostaje poprzedni stan */
+  } finally {
+    annFetching = false;
+  }
+  renderAnnouncements();
+}
+
+function annMaybePoll() {
+  if (Date.now() - annLastFetch >= CH_MSG_POLL_MS) fetchAnnouncements();
+}
+
+function annCheckNew() {
+  const list = annActive();
+  if (!list.length) return;
+  const newest = list.reduce((a, x) => (x.announced_at > a ? x.announced_at : a), "");
+  const notified = localStorage.getItem(ANN_NOTIFIED_KEY);
+  localStorage.setItem(ANN_NOTIFIED_KEY, newest > (notified || "") ? newest : notified);
+  if (!notified) return;
+  const fresh = list.filter((a) => a.announced_at > notified);
+  if (!fresh.length) return;
+  const dict = t();
+  navVibrate([200, 100, 200]);
+  if (isNativeApp() && document.visibilityState === "hidden") {
+    try {
+      navEnsureChannel().then(() => capPlugin("LocalNotifications").schedule({
+        notifications: fresh.slice(0, 2).map((a, i) => ({
+          id: ANN_NOTIF_ID + i,
+          title: dict.annNotifTitle,
+          body: `${a.title} · ${annWhen(a)} · ${a.place}`.slice(0, 300),
+          channelId: NAV_CHANNEL_ID,
+        })),
+      })).catch(() => {});
+    } catch (e) { /* brak wtyczki */ }
+  }
+  if (rec) recSetStatus(dict.annStatus(String(fresh[0].title).slice(0, 80)), false, 30000);
+}
+
+function annWhen(a) {
+  return new Date(a.starts_at).toLocaleString(t().dateLocale, {
+    weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function renderAnnouncements() {
+  const dict = t();
+  const unseen = annUnseen();
+  const tabBtn = document.getElementById("tabActivityBtn");
+  if (tabBtn) tabBtn.classList.toggle("has-dot", isCommunityConfigured() && unseen.length > 0);
+  const banner = document.getElementById("annBanner");
+  if (!banner) return;
+  const mainVisible = document.getElementById("mainApp").style.display !== "none";
+  if (!unseen.length || !mainVisible) {
+    banner.hidden = true;
+    return;
+  }
+  document.getElementById("annText").innerHTML = `<b>${dict.annBannerTitle}</b><br>` +
+    unseen.slice(0, 3).map((a) => `${escapeXml(a.title)} · ${escapeXml(annWhen(a))} · 📍 ${escapeXml(a.place)}`).join("<br>");
+  banner.hidden = false;
+}
+
+function annMarkSeen() {
+  const list = annActive();
+  if (list.length) {
+    const newest = list.reduce((a, x) => (x.announced_at > a ? x.announced_at : a), "");
+    if (newest > (localStorage.getItem(ANN_SEEN_KEY) || "")) localStorage.setItem(ANN_SEEN_KEY, newest);
+  }
+  renderAnnouncements();
+}
+
+function isSuperadminNow() {
+  return Boolean(getAdminKey() && chMsgState && chMsgState.superadmin);
+}
+
+async function toggleAnnounceEvent(ev) {
+  const dict = t();
+  const on = !annIsAnnounced(ev.id);
+  if (!confirm(on ? dict.confirmAnnounce : dict.confirmUnannounce)) return;
+  try {
+    if ((await rpc("admin_announce_event", { p_admin_key: getAdminKey(), p_id: ev.id, p_on: on })) !== true) {
+      alert(dict.annFailed);
+      return;
+    }
+  } catch (e) {
+    alert(dict.annFailed);
+    return;
+  }
+  await fetchAnnouncements();
+  annMarkSeen(); // własnego ogłoszenia nie pokazujemy sobie jako nowego
+  if (on) alert(dict.annDone);
+  renderEvents();
+}
+
+function initAnnouncements() {
+  annLoadCache();
+  renderAnnouncements();
+  const seeBtn = document.getElementById("annSeeBtn");
+  if (seeBtn) seeBtn.addEventListener("click", () => {
+    showTab("activity");
+    refreshActivityTab();
+    annMarkSeen();
+  });
+  const closeBtn = document.getElementById("annCloseBtn");
+  if (closeBtn) closeBtn.addEventListener("click", annMarkSeen);
+  document.getElementById("tabActivityBtn").addEventListener("click", annMarkSeen);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - annLastFetch > 60000) fetchAnnouncements();
+  });
+  fetchAnnouncements();
 }
 
 function initChallengeMessages() {
@@ -3489,8 +3691,8 @@ function exportCsv() {
 // --- Kopia zapasowa (plik JSON z danymi z localStorage) ---
 // PIN, klucz organizatora, identyfikator urządzenia i zgoda na statystyki zostają celowo poza kopią.
 const BACKUP_FORMAT = "polska-adventure-ultra-backup";
-const BACKUP_KEYS = [HISTORY_KEY, BODY_WEIGHT_KEY, PLANNED_ROUTES_KEY, GOALS_KEY, CHALLENGE_KEY, CHALLENGE_INVITE_KEY, CHALLENGE_INVITE_TOKEN_KEY, CHALLENGE_PROGRESS_TOKEN_KEY, THEME_KEY, LANG_KEY, NICK_KEY, SHARE_TOKENS_KEY, ROUTE_SHARE_TOKENS_KEY, EVENT_TOKENS_KEY, EVENTS_DONE_KEY, PRIVATE_EVENTS_KEY, PRIVATE_OWNER_TOKEN_KEY];
-const BACKUP_JSON_KEYS = { [HISTORY_KEY]: "array", [PLANNED_ROUTES_KEY]: "array", [GOALS_KEY]: "array", [EVENT_TOKENS_KEY]: "object", [EVENTS_DONE_KEY]: "object", [PRIVATE_EVENTS_KEY]: "object", [CHALLENGE_KEY]: "object", [SHARE_TOKENS_KEY]: "object", [ROUTE_SHARE_TOKENS_KEY]: "object" };
+const BACKUP_KEYS = [HISTORY_KEY, BODY_WEIGHT_KEY, PLANNED_ROUTES_KEY, GOALS_KEY, CHALLENGE_KEY, CHALLENGE_INVITE_KEY, CHALLENGE_INVITE_TOKEN_KEY, CHALLENGE_PROGRESS_TOKEN_KEY, THEME_KEY, LANG_KEY, NICK_KEY, SHARE_TOKENS_KEY, ROUTE_SHARE_TOKENS_KEY, EVENT_TOKENS_KEY, EVENTS_DONE_KEY, EVENTS_KEPT_KEY, PRIVATE_EVENTS_KEY, PRIVATE_OWNER_TOKEN_KEY];
+const BACKUP_JSON_KEYS = { [HISTORY_KEY]: "array", [PLANNED_ROUTES_KEY]: "array", [GOALS_KEY]: "array", [EVENT_TOKENS_KEY]: "object", [EVENTS_DONE_KEY]: "object", [EVENTS_KEPT_KEY]: "object", [PRIVATE_EVENTS_KEY]: "object", [CHALLENGE_KEY]: "object", [SHARE_TOKENS_KEY]: "object", [ROUTE_SHARE_TOKENS_KEY]: "object" };
 
 async function createBackup() {
   const data = {};
@@ -4977,7 +5179,9 @@ async function toggleEventDone(ev) {
     nick = askNick();
     if (!nick) return; // bez nicku nic nie zaznaczamy - można wybrać jeszcze raz
   }
-  const newEntry = { title: ev.title, disc: ev.disc, starts_at: ev.starts_at, done_at: new Date().toISOString() };
+  const kept = getEventsKept();
+  const newEntry = { ...(kept[ev.id] || {}), ...eventDetails(ev), title: ev.title, disc: ev.disc, starts_at: ev.starts_at, done_at: new Date().toISOString() };
+  delete newEntry.kept_at;
   if (choice === "share" || choice === "anon") {
     const token = randomToken();
     try {
@@ -4990,6 +5194,7 @@ async function toggleEventDone(ev) {
   }
   done[ev.id] = newEntry;
   saveEventsDone(done);
+  if (kept[ev.id]) { delete kept[ev.id]; saveEventsKept(kept); } // jest już w ukończonych - bez duplikatu
   renderEvents();
   openTrainingFromEvent(ev);
 }
@@ -5180,6 +5385,126 @@ function syncAllEventResults() {
   Object.keys(getEventsDone()).filter((id) => visible.has(id)).forEach((id) => syncEventResult(id));
 }
 
+// --- Pamiątki z wydarzeń: ukończone (🏅) i zachowane (📌) - tylko na telefonie, w kopii zapasowej ---
+function getEventsKept() {
+  try {
+    const v = JSON.parse(localStorage.getItem(EVENTS_KEPT_KEY));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveEventsKept(map) {
+  localStorage.setItem(EVENTS_KEPT_KEY, JSON.stringify(map));
+}
+
+function eventDetails(ev) {
+  const d = { place: ev.place || "", description: ev.description || "" };
+  if (typeof ev.link === "string" && ev.link.startsWith("https://")) d.link = ev.link;
+  if (Number.isFinite(ev.lat) && Number.isFinite(ev.lon)) { d.lat = ev.lat; d.lon = ev.lon; }
+  if (ev.is_private) d.is_private = true;
+  return d;
+}
+
+function toggleKeepEvent(ev) {
+  const kept = getEventsKept();
+  if (kept[ev.id]) delete kept[ev.id];
+  else kept[ev.id] = { ...eventDetails(ev), title: ev.title, disc: ev.disc, starts_at: ev.starts_at, kept_at: new Date().toISOString() };
+  saveEventsKept(kept);
+  renderEvents();
+  if (kept[ev.id]) updateEventMemories([ev]);
+}
+
+// Po pobraniu listy: odśwież szczegóły zapisanych wydarzeń (organizator mógł coś poprawić, starsze
+// wpisy dostają miejsce i opis) i zapisz wyniki uczestników, póki serwer je trzyma (max 3 naraz, co 6 h).
+async function updateEventMemories(list) {
+  const done = getEventsDone();
+  const kept = getEventsKept();
+  let changed = false;
+  const toFetch = [];
+  (list || eventsCache).forEach((ev) => {
+    [[done, ev.id], [kept, ev.id]].forEach(([map, id]) => {
+      const entry = map[id];
+      if (!entry) return;
+      const det = eventDetails(ev);
+      if (JSON.stringify(Object.keys(det).map((k) => entry[k])) !== JSON.stringify(Object.values(det))) {
+        Object.assign(entry, det);
+        changed = true;
+      }
+      const started = new Date(ev.starts_at).getTime() <= Date.now();
+      const stale = !entry.results_at || Date.now() - Date.parse(entry.results_at) > 6 * 3600000;
+      if (started && Number(ev.completed) > 0 && stale && !toFetch.includes(id)) toFetch.push(id);
+    });
+  });
+  for (const id of toFetch.slice(0, 3)) {
+    try {
+      const rows = (await rpc("list_event_results", { p_id: id })) || [];
+      const results = rows.slice(0, 200).map((r) => ({ nick: r.nick || null, dist_km: r.dist_km, time_min: r.time_min }));
+      [done, kept].forEach((map) => {
+        if (map[id]) { map[id].results = results; map[id].results_at = new Date().toISOString(); }
+      });
+      changed = true;
+    } catch (e) { /* bez internetu - spróbujemy później */ }
+  }
+  if (changed) {
+    // Zapisujemy na świeżo pobranych mapach, żeby nie nadpisać zmian zrobionych w międzyczasie.
+    const doneNow = getEventsDone();
+    const keptNow = getEventsKept();
+    Object.keys(doneNow).forEach((id) => { if (done[id]) doneNow[id] = { ...done[id], ...doneNow[id], ...pickMemory(done[id]) }; });
+    Object.keys(keptNow).forEach((id) => { if (kept[id]) keptNow[id] = { ...kept[id], ...keptNow[id], ...pickMemory(kept[id]) }; });
+    saveEventsDone(doneNow);
+    saveEventsKept(keptNow);
+    renderEvents();
+  }
+}
+
+function pickMemory(entry) {
+  const out = {};
+  ["place", "description", "link", "lat", "lon", "is_private", "results", "results_at"].forEach((k) => {
+    if (entry[k] !== undefined) out[k] = entry[k];
+  });
+  return out;
+}
+
+function eventMemoryDetailsHtml(entry, dict) {
+  const parts = [];
+  if (entry.place) parts.push(`<div>📍 ${escapeXml(entry.place)}` +
+    (Number.isFinite(entry.lat) && Number.isFinite(entry.lon)
+      ? ` · <a href="https://www.google.com/maps/search/?api=1&query=${entry.lat},${entry.lon}" target="_blank" rel="noopener">${dict.eventNavigate}</a>` : "") + `</div>`);
+  if (entry.description) parts.push(`<div class="event-desc">${escapeXml(entry.description)}</div>`);
+  if (typeof entry.link === "string" && entry.link.startsWith("https://")) {
+    parts.push(`<div><a href="${escapeXml(entry.link)}" target="_blank" rel="noopener">${dict.eventLink}</a></div>`);
+  }
+  if (Array.isArray(entry.results) && entry.results.length) {
+    parts.push(`<div class="mem-results"><b>${dict.eventMemResults(entry.results.length)}</b><ol>` +
+      entry.results.map((r) => `<li>${escapeXml(r.nick || dict.eventResultsAnon)} — ${escapeXml(formatResult(r.dist_km, r.time_min))}</li>`).join("") +
+      `</ol></div>`);
+  }
+  if (!parts.length) return `<div class="mem-details hint-text">${dict.eventMemNoDetails}</div>`;
+  return `<details class="mem-details"><summary>${dict.eventMemDetails}</summary>${parts.join("")}</details>`;
+}
+
+function eventsKeptHtml(dict) {
+  const entries = Object.entries(getEventsKept())
+    .sort((a, b) => String(b[1].starts_at).localeCompare(String(a[1].starts_at)));
+  if (entries.length === 0) return "";
+  const items = entries.map(([id, ev]) => {
+    const when = new Date(ev.starts_at).toLocaleDateString(dict.dateLocale, { day: "numeric", month: "long", year: "numeric" });
+    return `<li>📌 <b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)} · ${escapeXml(when)}` +
+      ` <button class="done-remove-btn kept-remove-btn" data-id="${escapeXml(id)}" title="${dict.eventKeptRemoveTitle}">✕</button>` +
+      eventMemoryDetailsHtml(ev, dict) + `</li>`;
+  }).join("");
+  return `<details class="events-done events-kept"><summary>${dict.eventsKeptTitle(entries.length)}</summary><ul>${items}</ul></details>`;
+}
+
+function removeEventKept(id) {
+  const kept = getEventsKept();
+  delete kept[id];
+  saveEventsKept(kept);
+  renderEvents();
+}
+
 // Lista ukończonych wydarzeń - trzymana lokalnie, bo serwer usuwa wydarzenia po 30 dniach.
 function eventsDoneHtml(dict) {
   const entries = Object.entries(getEventsDone())
@@ -5191,7 +5516,8 @@ function eventsDoneHtml(dict) {
     return `<li>✅ <b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)} · ${escapeXml(when)}` +
       (result ? ` · <b class="event-result-km">${escapeXml(result)}</b>` : "") +
       (ev.token ? ` <span class="hint-text">${dict.eventDoneSharedTag}</span>` : "") +
-      ` <button class="done-remove-btn" data-id="${escapeXml(id)}" title="${dict.eventDoneRemoveTitle}">✕</button></li>`;
+      ` <button class="done-remove-btn" data-id="${escapeXml(id)}" title="${dict.eventDoneRemoveTitle}">✕</button>` +
+      eventMemoryDetailsHtml(ev, dict) + `</li>`;
   }).join("");
   return `<details class="events-done"><summary>${dict.eventsDoneTitle(entries.length)}</summary><ul>${items}</ul></details>`;
 }
@@ -5292,6 +5618,7 @@ async function refreshEvents() {
     deletableEventIds = await fetchDeletableEventIds();
     renderEvents();
     syncAllEventResults();
+    updateEventMemories();
   } catch (e) {
     listEl.innerHTML = `<p>${dict.communityError}</p>`;
   }
@@ -5334,6 +5661,13 @@ function eventItemHtml(ev, index, ctx) {
   const del = canDelete ? `<button class="delete-btn" data-index="${index}" title="${dict.deleteTitle}">🗑</button>` : "";
   const invite = ev.is_private && ev.code && active
     ? `<button class="invite-btn" data-index="${index}">${dict.eventInviteBtn}</button>` : "";
+  const isKept = Boolean(ctx.keptMap && ctx.keptMap[ev.id]);
+  const keep = doneMap[ev.id] ? "" :
+    `<button class="keep-btn${isKept ? " kept" : ""}" data-index="${index}" title="${isKept ? dict.eventUnkeepTitle : dict.eventKeepTitle}">` +
+    `${isKept ? dict.eventKeptBtn : dict.eventKeepBtn}</button>`;
+  const announced = !ev.is_private && annIsAnnounced(ev.id);
+  const announce = isSuperadminNow() && !ev.is_private && !ev.is_test && start.getTime() > now
+    ? `<button class="announce-btn" data-index="${index}">${announced ? dict.annAnnouncedBtn : dict.annAnnounceBtn}</button>` : "";
   const forget = ev.is_private && !ev.is_owner
     ? `<button class="forget-btn" data-index="${index}">${dict.eventForgetBtn}</button>` : "";
   const privateBadge = !ev.is_private ? "" :
@@ -5358,10 +5692,11 @@ function eventItemHtml(ev, index, ctx) {
     `<div class="event-title"><b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)}</div>` +
     (ev.is_test ? `<div class="event-test-badge">${dict.eventTestBadge}</div>` : "") +
     privateBadge +
+    (announced ? `<div class="event-ann-badge">${dict.annBadge}</div>` : "") +
     `<div class="hint-text">📍 ${escapeXml(ev.place)}</div>` +
     (isDone ? eventResultLine(ev.id, doneMap[ev.id], dict) : "") +
     (active && ev.description ? `<div class="event-desc">${escapeXml(ev.description)}</div>` : "") +
-    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${forget}${del}</div>` +
+    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${keep}${announce}${forget}${del}</div>` +
     `</div>`;
 }
 
@@ -5375,7 +5710,7 @@ function renderEvents() {
   if (joinCodeBtn) joinCodeBtn.style.display = formHidden ? "block" : "none";
   document.getElementById("organizerBtn").textContent = isAdmin ? dict.organizerLogout : dict.organizerLogin;
   const now = Date.now();
-  const ctx = { dict, tokens: getEventTokens(), doneMap: getEventsDone(), isAdmin, now };
+  const ctx = { dict, tokens: getEventTokens(), doneMap: getEventsDone(), keptMap: getEventsKept(), isAdmin, now };
   const indexed = eventsCache.map((ev, index) => ({ ev, index }));
   const isActive = ({ ev }) => new Date(ev.starts_at).getTime() > now - EVENT_ACTIVE_MS;
   const active = indexed.filter(isActive);
@@ -5386,7 +5721,7 @@ function renderEvents() {
   const pastHtml = past.length === 0 ? "" :
     `<h3 class="events-past-title">${dict.eventsPastTitle}</h3>` +
     past.map(({ ev, index }) => eventItemHtml(ev, index, ctx)).join("");
-  listEl.innerHTML = activeHtml + pastHtml + eventsDoneHtml(dict);
+  listEl.innerHTML = activeHtml + pastHtml + eventsDoneHtml(dict) + eventsKeptHtml(dict);
   const on = (selector, handler) => listEl.querySelectorAll(selector).forEach((btn) => {
     btn.addEventListener("click", () => handler(eventsCache[parseInt(btn.dataset.index, 10)]));
   });
@@ -5397,9 +5732,14 @@ function renderEvents() {
   on(".results-btn", showEventResults);
   on(".invite-btn", showEventInvite);
   on(".forget-btn", forgetPrivateEvent);
-  listEl.querySelectorAll(".done-remove-btn").forEach((btn) => {
+  on(".announce-btn", toggleAnnounceEvent);
+  listEl.querySelectorAll(".done-remove-btn:not(.kept-remove-btn)").forEach((btn) => {
     btn.addEventListener("click", () => removeEventDone(btn.dataset.id));
   });
+  listEl.querySelectorAll(".kept-remove-btn").forEach((btn) => {
+    btn.addEventListener("click", () => removeEventKept(btn.dataset.id));
+  });
+  on(".keep-btn", toggleKeepEvent);
 }
 
 async function toggleJoinEvent(ev) {
@@ -8661,6 +9001,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initLook();
   initRecorder();
   initChallengeMessages();
+  initAnnouncements();
   initTrainModes();
   initSamsungHint();
   initNativeUpdates();

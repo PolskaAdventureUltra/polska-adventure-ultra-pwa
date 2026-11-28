@@ -428,6 +428,13 @@ body.dark .challenge { --ch-bg: #0A1322; --ch-band: #131E31; }
 .event-result b, .event-result-km { color: var(--hl); font-family: var(--display); }
 .events-done { margin-top: 10px; font-size: 14px; }
 .events-done summary { cursor: pointer; font-weight: bold; }
+.events-kept { margin-top: 6px; }
+.mem-details { margin: 4px 0 2px 22px; font-size: 13px; }
+.mem-details summary { font-weight: normal; color: var(--accent); }
+.mem-details > div { margin: 4px 0; }
+.mem-results ol { margin: 4px 0 0; padding-left: 20px; }
+.mem-results li { border: 0; padding: 1px 0; }
+.event-actions .keep-btn.kept { color: var(--accent); }
 .events-done ul { list-style: none; padding: 0; margin: 6px 0 0; }
 .events-done li { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .events-done .done-remove-btn {
@@ -435,6 +442,7 @@ body.dark .challenge { --ch-bg: #0A1322; --ch-band: #131E31; }
 }
 .events-past-title { margin: 14px 0 0; font-size: 15px; }
 .event-test-badge { margin: 4px 0; font-size: 13px; color: var(--subtle-fg); font-style: italic; }
+.event-ann-badge { margin: 4px 0; font-size: 13px; font-weight: bold; color: var(--accent); }
 .event-private-badge { margin: 4px 0; font-size: 13px; color: var(--subtle-fg); }
 .event-item.event-private { border-left: 3px solid var(--subtle-fg); padding-left: 8px; }
 .radio-row { display: flex; align-items: center; gap: 8px; font-weight: normal; margin: 4px 0; }
