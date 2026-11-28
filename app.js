@@ -17,6 +17,7 @@ const SHARE_TOKENS_KEY = "pau_share_tokens";     // { idAktywności: tokenUsuwan
 const NICK_KEY = "pau_nick";
 const ROUTE_SHARE_TOKENS_KEY = "pau_route_share_tokens"; // { idTrasy: tokenUsuwania }
 const EVENT_TOKENS_KEY = "pau_event_tokens";     // { idWydarzenia: tokenZapisu }
+const EVENTS_KEPT_KEY = "pau_events_kept";       // { idWydarzenia: { title, disc, starts_at, place, ..., results } } - „📌 Zachowaj”, tylko na telefonie
 const EVENTS_DONE_KEY = "pau_events_done";       // { idWydarzenia: { title, disc, starts_at, done_at } } - tylko na telefonie
 const PRIVATE_EVENTS_KEY = "pau_private_events";  // { idWydarzenia: { code } } - prywatne wydarzenia (własne i z kodu)
 const PRIVATE_OWNER_TOKEN_KEY = "pau_private_owner_token"; // losowy token twórcy prywatnych wydarzeń (w bazie tylko hash)
@@ -512,6 +513,15 @@ const TRANSLATIONS = {
     eventsPastTitle: "🏁 Zakończone (ostatnie 7 dni)",
     eventUndoneTitle: "Kliknij, aby cofnąć",
     eventsDoneTitle: (n) => `🏅 Twoje ukończone wydarzenia (${n})`,
+    eventKeepBtn: "📌 Zachowaj",
+    eventKeptBtn: "📌 Zachowane",
+    eventKeepTitle: "Zachowaj w telefonie — opis, miejsce i wyniki zostaną też po zakończeniu wydarzenia",
+    eventUnkeepTitle: "Kliknij, aby usunąć z zachowanych",
+    eventsKeptTitle: (n) => `📌 Zachowane wydarzenia (${n})`,
+    eventKeptRemoveTitle: "Usuń z zachowanych",
+    eventMemDetails: "Szczegóły",
+    eventMemResults: (n) => `Wyniki uczestników (${n})`,
+    eventMemNoDetails: "Brak szczegółów — wydarzenie zapisane w starszej wersji aplikacji.",
     eventDoneRemoveTitle: "Usuń z listy ukończonych",
     dateLocale: "pl-PL",
     goalsTitle: "🎯 Cele",
@@ -1264,6 +1274,15 @@ const TRANSLATIONS = {
     eventsPastTitle: "🏁 Finished (last 7 days)",
     eventUndoneTitle: "Tap to undo",
     eventsDoneTitle: (n) => `🏅 Your completed events (${n})`,
+    eventKeepBtn: "📌 Keep",
+    eventKeptBtn: "📌 Kept",
+    eventKeepTitle: "Keep on this phone — description, place and results stay after the event ends",
+    eventUnkeepTitle: "Tap to remove from kept events",
+    eventsKeptTitle: (n) => `📌 Kept events (${n})`,
+    eventKeptRemoveTitle: "Remove from kept events",
+    eventMemDetails: "Details",
+    eventMemResults: (n) => `Participants' results (${n})`,
+    eventMemNoDetails: "No details — this event was saved by an older version of the app.",
     eventDoneRemoveTitle: "Remove from completed events",
     dateLocale: "en-GB",
     goalsTitle: "🎯 Goals",
@@ -1624,7 +1643,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "126";
+const APP_BUILD = "127";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -3672,8 +3691,8 @@ function exportCsv() {
 // --- Kopia zapasowa (plik JSON z danymi z localStorage) ---
 // PIN, klucz organizatora, identyfikator urządzenia i zgoda na statystyki zostają celowo poza kopią.
 const BACKUP_FORMAT = "polska-adventure-ultra-backup";
-const BACKUP_KEYS = [HISTORY_KEY, BODY_WEIGHT_KEY, PLANNED_ROUTES_KEY, GOALS_KEY, CHALLENGE_KEY, CHALLENGE_INVITE_KEY, CHALLENGE_INVITE_TOKEN_KEY, CHALLENGE_PROGRESS_TOKEN_KEY, THEME_KEY, LANG_KEY, NICK_KEY, SHARE_TOKENS_KEY, ROUTE_SHARE_TOKENS_KEY, EVENT_TOKENS_KEY, EVENTS_DONE_KEY, PRIVATE_EVENTS_KEY, PRIVATE_OWNER_TOKEN_KEY];
-const BACKUP_JSON_KEYS = { [HISTORY_KEY]: "array", [PLANNED_ROUTES_KEY]: "array", [GOALS_KEY]: "array", [EVENT_TOKENS_KEY]: "object", [EVENTS_DONE_KEY]: "object", [PRIVATE_EVENTS_KEY]: "object", [CHALLENGE_KEY]: "object", [SHARE_TOKENS_KEY]: "object", [ROUTE_SHARE_TOKENS_KEY]: "object" };
+const BACKUP_KEYS = [HISTORY_KEY, BODY_WEIGHT_KEY, PLANNED_ROUTES_KEY, GOALS_KEY, CHALLENGE_KEY, CHALLENGE_INVITE_KEY, CHALLENGE_INVITE_TOKEN_KEY, CHALLENGE_PROGRESS_TOKEN_KEY, THEME_KEY, LANG_KEY, NICK_KEY, SHARE_TOKENS_KEY, ROUTE_SHARE_TOKENS_KEY, EVENT_TOKENS_KEY, EVENTS_DONE_KEY, EVENTS_KEPT_KEY, PRIVATE_EVENTS_KEY, PRIVATE_OWNER_TOKEN_KEY];
+const BACKUP_JSON_KEYS = { [HISTORY_KEY]: "array", [PLANNED_ROUTES_KEY]: "array", [GOALS_KEY]: "array", [EVENT_TOKENS_KEY]: "object", [EVENTS_DONE_KEY]: "object", [EVENTS_KEPT_KEY]: "object", [PRIVATE_EVENTS_KEY]: "object", [CHALLENGE_KEY]: "object", [SHARE_TOKENS_KEY]: "object", [ROUTE_SHARE_TOKENS_KEY]: "object" };
 
 async function createBackup() {
   const data = {};
@@ -5160,7 +5179,9 @@ async function toggleEventDone(ev) {
     nick = askNick();
     if (!nick) return; // bez nicku nic nie zaznaczamy - można wybrać jeszcze raz
   }
-  const newEntry = { title: ev.title, disc: ev.disc, starts_at: ev.starts_at, done_at: new Date().toISOString() };
+  const kept = getEventsKept();
+  const newEntry = { ...(kept[ev.id] || {}), ...eventDetails(ev), title: ev.title, disc: ev.disc, starts_at: ev.starts_at, done_at: new Date().toISOString() };
+  delete newEntry.kept_at;
   if (choice === "share" || choice === "anon") {
     const token = randomToken();
     try {
@@ -5173,6 +5194,7 @@ async function toggleEventDone(ev) {
   }
   done[ev.id] = newEntry;
   saveEventsDone(done);
+  if (kept[ev.id]) { delete kept[ev.id]; saveEventsKept(kept); } // jest już w ukończonych - bez duplikatu
   renderEvents();
   openTrainingFromEvent(ev);
 }
@@ -5363,6 +5385,126 @@ function syncAllEventResults() {
   Object.keys(getEventsDone()).filter((id) => visible.has(id)).forEach((id) => syncEventResult(id));
 }
 
+// --- Pamiątki z wydarzeń: ukończone (🏅) i zachowane (📌) - tylko na telefonie, w kopii zapasowej ---
+function getEventsKept() {
+  try {
+    const v = JSON.parse(localStorage.getItem(EVENTS_KEPT_KEY));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveEventsKept(map) {
+  localStorage.setItem(EVENTS_KEPT_KEY, JSON.stringify(map));
+}
+
+function eventDetails(ev) {
+  const d = { place: ev.place || "", description: ev.description || "" };
+  if (typeof ev.link === "string" && ev.link.startsWith("https://")) d.link = ev.link;
+  if (Number.isFinite(ev.lat) && Number.isFinite(ev.lon)) { d.lat = ev.lat; d.lon = ev.lon; }
+  if (ev.is_private) d.is_private = true;
+  return d;
+}
+
+function toggleKeepEvent(ev) {
+  const kept = getEventsKept();
+  if (kept[ev.id]) delete kept[ev.id];
+  else kept[ev.id] = { ...eventDetails(ev), title: ev.title, disc: ev.disc, starts_at: ev.starts_at, kept_at: new Date().toISOString() };
+  saveEventsKept(kept);
+  renderEvents();
+  if (kept[ev.id]) updateEventMemories([ev]);
+}
+
+// Po pobraniu listy: odśwież szczegóły zapisanych wydarzeń (organizator mógł coś poprawić, starsze
+// wpisy dostają miejsce i opis) i zapisz wyniki uczestników, póki serwer je trzyma (max 3 naraz, co 6 h).
+async function updateEventMemories(list) {
+  const done = getEventsDone();
+  const kept = getEventsKept();
+  let changed = false;
+  const toFetch = [];
+  (list || eventsCache).forEach((ev) => {
+    [[done, ev.id], [kept, ev.id]].forEach(([map, id]) => {
+      const entry = map[id];
+      if (!entry) return;
+      const det = eventDetails(ev);
+      if (JSON.stringify(Object.keys(det).map((k) => entry[k])) !== JSON.stringify(Object.values(det))) {
+        Object.assign(entry, det);
+        changed = true;
+      }
+      const started = new Date(ev.starts_at).getTime() <= Date.now();
+      const stale = !entry.results_at || Date.now() - Date.parse(entry.results_at) > 6 * 3600000;
+      if (started && Number(ev.completed) > 0 && stale && !toFetch.includes(id)) toFetch.push(id);
+    });
+  });
+  for (const id of toFetch.slice(0, 3)) {
+    try {
+      const rows = (await rpc("list_event_results", { p_id: id })) || [];
+      const results = rows.slice(0, 200).map((r) => ({ nick: r.nick || null, dist_km: r.dist_km, time_min: r.time_min }));
+      [done, kept].forEach((map) => {
+        if (map[id]) { map[id].results = results; map[id].results_at = new Date().toISOString(); }
+      });
+      changed = true;
+    } catch (e) { /* bez internetu - spróbujemy później */ }
+  }
+  if (changed) {
+    // Zapisujemy na świeżo pobranych mapach, żeby nie nadpisać zmian zrobionych w międzyczasie.
+    const doneNow = getEventsDone();
+    const keptNow = getEventsKept();
+    Object.keys(doneNow).forEach((id) => { if (done[id]) doneNow[id] = { ...done[id], ...doneNow[id], ...pickMemory(done[id]) }; });
+    Object.keys(keptNow).forEach((id) => { if (kept[id]) keptNow[id] = { ...kept[id], ...keptNow[id], ...pickMemory(kept[id]) }; });
+    saveEventsDone(doneNow);
+    saveEventsKept(keptNow);
+    renderEvents();
+  }
+}
+
+function pickMemory(entry) {
+  const out = {};
+  ["place", "description", "link", "lat", "lon", "is_private", "results", "results_at"].forEach((k) => {
+    if (entry[k] !== undefined) out[k] = entry[k];
+  });
+  return out;
+}
+
+function eventMemoryDetailsHtml(entry, dict) {
+  const parts = [];
+  if (entry.place) parts.push(`<div>📍 ${escapeXml(entry.place)}` +
+    (Number.isFinite(entry.lat) && Number.isFinite(entry.lon)
+      ? ` · <a href="https://www.google.com/maps/search/?api=1&query=${entry.lat},${entry.lon}" target="_blank" rel="noopener">${dict.eventNavigate}</a>` : "") + `</div>`);
+  if (entry.description) parts.push(`<div class="event-desc">${escapeXml(entry.description)}</div>`);
+  if (typeof entry.link === "string" && entry.link.startsWith("https://")) {
+    parts.push(`<div><a href="${escapeXml(entry.link)}" target="_blank" rel="noopener">${dict.eventLink}</a></div>`);
+  }
+  if (Array.isArray(entry.results) && entry.results.length) {
+    parts.push(`<div class="mem-results"><b>${dict.eventMemResults(entry.results.length)}</b><ol>` +
+      entry.results.map((r) => `<li>${escapeXml(r.nick || dict.eventResultsAnon)} — ${escapeXml(formatResult(r.dist_km, r.time_min))}</li>`).join("") +
+      `</ol></div>`);
+  }
+  if (!parts.length) return `<div class="mem-details hint-text">${dict.eventMemNoDetails}</div>`;
+  return `<details class="mem-details"><summary>${dict.eventMemDetails}</summary>${parts.join("")}</details>`;
+}
+
+function eventsKeptHtml(dict) {
+  const entries = Object.entries(getEventsKept())
+    .sort((a, b) => String(b[1].starts_at).localeCompare(String(a[1].starts_at)));
+  if (entries.length === 0) return "";
+  const items = entries.map(([id, ev]) => {
+    const when = new Date(ev.starts_at).toLocaleDateString(dict.dateLocale, { day: "numeric", month: "long", year: "numeric" });
+    return `<li>📌 <b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)} · ${escapeXml(when)}` +
+      ` <button class="done-remove-btn kept-remove-btn" data-id="${escapeXml(id)}" title="${dict.eventKeptRemoveTitle}">✕</button>` +
+      eventMemoryDetailsHtml(ev, dict) + `</li>`;
+  }).join("");
+  return `<details class="events-done events-kept"><summary>${dict.eventsKeptTitle(entries.length)}</summary><ul>${items}</ul></details>`;
+}
+
+function removeEventKept(id) {
+  const kept = getEventsKept();
+  delete kept[id];
+  saveEventsKept(kept);
+  renderEvents();
+}
+
 // Lista ukończonych wydarzeń - trzymana lokalnie, bo serwer usuwa wydarzenia po 30 dniach.
 function eventsDoneHtml(dict) {
   const entries = Object.entries(getEventsDone())
@@ -5374,7 +5516,8 @@ function eventsDoneHtml(dict) {
     return `<li>✅ <b>${escapeXml(ev.title)}</b> · ${dict.discNames[ev.disc] || escapeXml(ev.disc)} · ${escapeXml(when)}` +
       (result ? ` · <b class="event-result-km">${escapeXml(result)}</b>` : "") +
       (ev.token ? ` <span class="hint-text">${dict.eventDoneSharedTag}</span>` : "") +
-      ` <button class="done-remove-btn" data-id="${escapeXml(id)}" title="${dict.eventDoneRemoveTitle}">✕</button></li>`;
+      ` <button class="done-remove-btn" data-id="${escapeXml(id)}" title="${dict.eventDoneRemoveTitle}">✕</button>` +
+      eventMemoryDetailsHtml(ev, dict) + `</li>`;
   }).join("");
   return `<details class="events-done"><summary>${dict.eventsDoneTitle(entries.length)}</summary><ul>${items}</ul></details>`;
 }
@@ -5475,6 +5618,7 @@ async function refreshEvents() {
     deletableEventIds = await fetchDeletableEventIds();
     renderEvents();
     syncAllEventResults();
+    updateEventMemories();
   } catch (e) {
     listEl.innerHTML = `<p>${dict.communityError}</p>`;
   }
@@ -5517,6 +5661,10 @@ function eventItemHtml(ev, index, ctx) {
   const del = canDelete ? `<button class="delete-btn" data-index="${index}" title="${dict.deleteTitle}">🗑</button>` : "";
   const invite = ev.is_private && ev.code && active
     ? `<button class="invite-btn" data-index="${index}">${dict.eventInviteBtn}</button>` : "";
+  const isKept = Boolean(ctx.keptMap && ctx.keptMap[ev.id]);
+  const keep = doneMap[ev.id] ? "" :
+    `<button class="keep-btn${isKept ? " kept" : ""}" data-index="${index}" title="${isKept ? dict.eventUnkeepTitle : dict.eventKeepTitle}">` +
+    `${isKept ? dict.eventKeptBtn : dict.eventKeepBtn}</button>`;
   const announced = !ev.is_private && annIsAnnounced(ev.id);
   const announce = isSuperadminNow() && !ev.is_private && !ev.is_test && start.getTime() > now
     ? `<button class="announce-btn" data-index="${index}">${announced ? dict.annAnnouncedBtn : dict.annAnnounceBtn}</button>` : "";
@@ -5548,7 +5696,7 @@ function eventItemHtml(ev, index, ctx) {
     `<div class="hint-text">📍 ${escapeXml(ev.place)}</div>` +
     (isDone ? eventResultLine(ev.id, doneMap[ev.id], dict) : "") +
     (active && ev.description ? `<div class="event-desc">${escapeXml(ev.description)}</div>` : "") +
-    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${announce}${forget}${del}</div>` +
+    `<div class="event-actions">${join}${invite}${doneBtn}${results}${nav}${link}${ics}${keep}${announce}${forget}${del}</div>` +
     `</div>`;
 }
 
@@ -5562,7 +5710,7 @@ function renderEvents() {
   if (joinCodeBtn) joinCodeBtn.style.display = formHidden ? "block" : "none";
   document.getElementById("organizerBtn").textContent = isAdmin ? dict.organizerLogout : dict.organizerLogin;
   const now = Date.now();
-  const ctx = { dict, tokens: getEventTokens(), doneMap: getEventsDone(), isAdmin, now };
+  const ctx = { dict, tokens: getEventTokens(), doneMap: getEventsDone(), keptMap: getEventsKept(), isAdmin, now };
   const indexed = eventsCache.map((ev, index) => ({ ev, index }));
   const isActive = ({ ev }) => new Date(ev.starts_at).getTime() > now - EVENT_ACTIVE_MS;
   const active = indexed.filter(isActive);
@@ -5573,7 +5721,7 @@ function renderEvents() {
   const pastHtml = past.length === 0 ? "" :
     `<h3 class="events-past-title">${dict.eventsPastTitle}</h3>` +
     past.map(({ ev, index }) => eventItemHtml(ev, index, ctx)).join("");
-  listEl.innerHTML = activeHtml + pastHtml + eventsDoneHtml(dict);
+  listEl.innerHTML = activeHtml + pastHtml + eventsDoneHtml(dict) + eventsKeptHtml(dict);
   const on = (selector, handler) => listEl.querySelectorAll(selector).forEach((btn) => {
     btn.addEventListener("click", () => handler(eventsCache[parseInt(btn.dataset.index, 10)]));
   });
@@ -5585,9 +5733,13 @@ function renderEvents() {
   on(".invite-btn", showEventInvite);
   on(".forget-btn", forgetPrivateEvent);
   on(".announce-btn", toggleAnnounceEvent);
-  listEl.querySelectorAll(".done-remove-btn").forEach((btn) => {
+  listEl.querySelectorAll(".done-remove-btn:not(.kept-remove-btn)").forEach((btn) => {
     btn.addEventListener("click", () => removeEventDone(btn.dataset.id));
   });
+  listEl.querySelectorAll(".kept-remove-btn").forEach((btn) => {
+    btn.addEventListener("click", () => removeEventKept(btn.dataset.id));
+  });
+  on(".keep-btn", toggleKeepEvent);
 }
 
 async function toggleJoinEvent(ev) {
