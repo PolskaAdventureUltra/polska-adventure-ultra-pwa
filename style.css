@@ -435,6 +435,10 @@ body.dark .challenge { --ch-bg: #0A1322; --ch-band: #131E31; }
 }
 .events-past-title { margin: 14px 0 0; font-size: 15px; }
 .event-test-badge { margin: 4px 0; font-size: 13px; color: var(--subtle-fg); font-style: italic; }
+.event-private-badge { margin: 4px 0; font-size: 13px; color: var(--subtle-fg); }
+.event-item.event-private { border-left: 3px solid var(--subtle-fg); padding-left: 8px; }
+.radio-row { display: flex; align-items: center; gap: 8px; font-weight: normal; margin: 4px 0; }
+.radio-row input { width: auto; margin: 0; }
 .event-item.event-past .event-date { color: var(--subtle-fg); }
 .event-actions .event-stat { font-size: 13px; padding: 6px 4px; color: var(--subtle-fg); }
 .modal-overlay {
