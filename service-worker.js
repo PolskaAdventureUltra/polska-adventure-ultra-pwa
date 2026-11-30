@@ -3,7 +3,7 @@
 // Polska Adventure Ultra - PWA Service Worker
 // Cache'uje wszystkie pliki apki, żeby działała w 100% offline po pierwszym wczytaniu.
 
-const CACHE_NAME = "pau-cache-v128";
+const CACHE_NAME = "pau-cache-v129";
 const ASSETS = [
   "./",
   "./index.html",
@@ -21,6 +21,8 @@ const ASSETS = [
   "./partners/szymong.png",
   "./partners/stokrotka.png",
   "./partners/mosir.png",
+  "./partners/zyskwfirmie.png",
+  "./partners/masicz.png",
   "./vendor/fonts/space-grotesk/space-grotesk-latin-wght-normal.woff2",
   "./vendor/fonts/space-grotesk/space-grotesk-latin-ext-wght-normal.woff2",
   "./vendor/fonts/barlow-condensed/barlow-condensed-latin-800-italic.woff2",
