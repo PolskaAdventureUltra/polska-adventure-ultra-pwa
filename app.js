@@ -1643,7 +1643,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "129";
+const APP_BUILD = "130";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -2404,7 +2404,7 @@ const CHALLENGE_PARTNERS = [
   { name: "Stokrotka", url: "https://stokrotka.pl/", logo: "partners/stokrotka.png", ratio: 360 / 274 },
   { name: "MOSiR Lublin", url: "https://mosir.lublin.pl/", logo: "partners/mosir.png", ratio: 360 / 157 },
   { name: "ZyskWFirmie", url: "https://zyskwfirmie.pl/", logo: "partners/zyskwfirmie.png", ratio: 360 / 55 },
-  { name: "Sport Serwis Piotr Masicz", url: "http://www.masicz.pl/", logo: "partners/masicz.png", ratio: 360 / 60 },
+  { name: "Sport Serwis Piotr Masicz", url: "https://masicz.pl/", logo: "partners/masicz.png", ratio: 360 / 60 },
 ];
 const PARTNER_LOGO_AREA = 750; // px² - każde logo zajmuje mniej więcej tyle samo miejsca
 const PARTNER_LOGO_MAX_W = 62;
