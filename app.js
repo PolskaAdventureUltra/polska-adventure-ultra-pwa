@@ -100,6 +100,7 @@ const TRANSLATIONS = {
       suunto: ["Suunto app: Dziennik → wybierz trening.", "⋮ / Udostępnij → Eksportuj → wybierz FIT (ma też kroki i dane z basenu; GPX zawiera tylko trasę i tętno)."],
       polar: ["Na stronie flow.polar.com otwórz trening.", "„Eksportuj sesję” → GPX lub TCX."],
       samsung: ["Samsung Health w telefonie: otwórz trening z trasą GPS.", "⋮ → „Eksportuj do pliku GPX”. Opcja jest tylko przy treningach z GPS, a plik nie zawiera tętna."],
+      apple: ["Najprościej przez Stravę: w ustawieniach Stravy połącz ją z aplikacją Zdrowie – treningi z zegarka zsynchronizują się same. Potem na strava.com otwórz trening → ⋯ → „Eksportuj GPX”.", "Albo aplikacją do eksportu treningów (np. HealthFit, RunGap): wybierz trening i zapisz go w Plikach jako FIT (z tętnem) lub GPX.", "Bez dodatkowych aplikacji: Zdrowie → Twoje zdjęcie (prawy górny róg) → „Eksportuj wszystkie dane zdrowia”. Dotknij pliku ZIP w aplikacji Pliki, żeby go rozpakować – w folderze workout-routes są pliki GPX z datą treningu (plik bywa duży)."],
       huawei: ["Huawei Health: otwórz trening → ⋮ / udostępnij → „Eksportuj trasę” → GPX lub TCX.", "Nie ma tej opcji? Połącz Huawei Health ze Stravą (Ja → Udostępnianie danych i autoryzacja → Strava) i pobierz plik ze Stravy (wybierz „Strava / inny”)."],
       other: ["Zsynchronizuj zegarek ze Stravą, a potem na strava.com otwórz trening → ⋯ → „Eksportuj GPX”.", "Zadziała też każdy plik GPX, TCX lub FIT z innej aplikacji."],
     },
@@ -636,9 +637,10 @@ const TRANSLATIONS = {
           <li>Nie usuwaj ikony ani danych przeglądarki — można stracić treningi. Najpierw zrób kopię zapasową w Historii.</li>
         </ul>
       </details>
-      <details><summary>⌚ Import z zegarka (Garmin / Suunto / Polar / Samsung / Huawei)</summary>
+      <details><summary>⌚ Import z zegarka (Garmin / Apple Watch / Suunto / Polar / Samsung / Huawei)</summary>
         <ul>
           <li><b>Garmin Connect</b> (www): otwórz aktywność → ikona koła zębatego → „Eksportuj do GPX” lub „Eksportuj do TCX”.</li>
+          <li><b>Apple Watch</b>: Apple nie ma przycisku „eksportuj trening”. Najprościej: połącz Stravę z aplikacją Zdrowie, a potem na strava.com otwórz trening → ⋯ → „Eksportuj GPX”. Albo aplikacją do eksportu (np. HealthFit, RunGap) zapisz trening w Plikach jako FIT lub GPX. Bez dodatkowych aplikacji: Zdrowie → Twoje zdjęcie → „Eksportuj wszystkie dane zdrowia” → rozpakuj ZIP w Plikach → folder workout-routes (pliki GPX z datą treningu).</li>
           <li><b>Suunto app</b>: Dziennik → trening → ⋮ / Udostępnij → Eksportuj → GPX albo FIT. Pływanie w basenie nie ma trasy GPS — wybierz <b>FIT</b> (dystans, czas i tętno wczytają się z zegarka).</li>
           <li><b>Polar Flow</b> (www): otwórz trening → „Eksportuj sesję” → GPX lub TCX.</li>
           <li><b>Samsung Health</b> (Galaxy Watch): w telefonie otwórz trening z trasą GPS → ⋮ → „Eksportuj do pliku GPX”. Opcja jest tylko przy treningach z GPS (np. bieg, rower, spacer), a plik nie zawiera tętna.</li>
@@ -861,6 +863,7 @@ const TRANSLATIONS = {
       suunto: ["Suunto app: Diary → choose the training.", "⋮ / Share → Export → choose FIT (it also has steps and pool data; GPX only has the route and heart rate)."],
       polar: ["On flow.polar.com open the training.", "“Export session” → GPX or TCX."],
       samsung: ["Samsung Health on your phone: open a workout with a GPS route.", "⋮ → “Export to GPX file”. Only available for GPS workouts; the file has no heart rate."],
+      apple: ["Easiest via Strava: in Strava settings connect it with the Health app – workouts from the watch sync automatically. Then on strava.com open the workout → ⋯ → “Export GPX”.", "Or use a workout export app (e.g. HealthFit, RunGap): pick the workout and save it to Files as FIT (with heart rate) or GPX.", "Without extra apps: Health → your picture (top right) → “Export All Health Data”. Tap the ZIP in the Files app to unzip it – the workout-routes folder has GPX files named by workout date (the file can be large)."],
       huawei: ["Huawei Health: open the workout → ⋮ / share → “Export route” → GPX or TCX.", "No such option? Link Huawei Health with Strava (Me → Data sharing and authorization → Strava) and download the file from Strava (choose “Strava / other”)."],
       other: ["Sync your watch with Strava, then on strava.com open the activity → ⋯ → “Export GPX”.", "Any GPX, TCX or FIT file from another app works too."],
     },
@@ -1397,9 +1400,10 @@ const TRANSLATIONS = {
           <li>Don't remove the icon or clear browser data — you could lose your trainings. Make a backup in History first.</li>
         </ul>
       </details>
-      <details><summary>⌚ Import from your watch (Garmin / Suunto / Polar / Samsung / Huawei)</summary>
+      <details><summary>⌚ Import from your watch (Garmin / Apple Watch / Suunto / Polar / Samsung / Huawei)</summary>
         <ul>
           <li><b>Garmin Connect</b> (web): open the activity → gear icon → “Export to GPX” or “Export to TCX”.</li>
+          <li><b>Apple Watch</b>: Apple has no “export workout” button. Easiest: connect Strava with the Health app, then on strava.com open the workout → ⋯ → “Export GPX”. Or save the workout to Files as FIT or GPX with an export app (e.g. HealthFit, RunGap). Without extra apps: Health → your picture → “Export All Health Data” → unzip in Files → workout-routes folder (GPX files named by workout date).</li>
           <li><b>Suunto app</b>: Diary → training → ⋮ / Share → Export → GPX or FIT. Pool swims have no GPS route — choose <b>FIT</b> (distance, time and heart rate are read from the watch).</li>
           <li><b>Polar Flow</b> (web): open the training → “Export session” → GPX or TCX.</li>
           <li><b>Samsung Health</b> (Galaxy Watch): on the phone open a workout with a GPS route → ⋮ → “Export to GPX file”. Only available for GPS workouts (e.g. running, cycling, walking); the file has no heart rate.</li>
@@ -1643,7 +1647,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "130";
+const APP_BUILD = "131";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -6792,7 +6796,7 @@ function parseFit(buf) {
 // --- Zakładka Trening: kafelki 📱 telefon / ⌚ zegarek / ✏️ własny trening (formularz) ---
 // Wybór nie jest zapamiętywany - za każdym razem można wybrać inaczej. Zapamiętujemy tylko markę zegarka.
 const WATCH_BRAND_KEY = "pau_watch_brand";
-const WATCH_BRANDS = ["garmin", "suunto", "polar", "samsung", "huawei", "other"];
+const WATCH_BRANDS = ["garmin", "apple", "suunto", "polar", "samsung", "huawei", "other"];
 let trainMode = null;       // null | "phone" | "watch" | "manual"
 let trainFormOpen = false;  // formularz z danymi z importu / nagrania / „Zrobione” czeka na zapis
 
