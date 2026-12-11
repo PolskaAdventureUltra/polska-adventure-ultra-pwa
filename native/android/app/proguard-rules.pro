@@ -19,3 +19,17 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---- PAU (R8, 2026-12-11) ----
+# Czytelne numery linii w raportach awarii w Play Console (mapping.txt trafia do AAB automatycznie).
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+# Most WebView <-> Java (Capacitor) – metody wołane z JavaScriptu.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+# Wtyczki Capacitor: reguły dostarcza biblioteka capacitor-android. Na wszelki wypadek całe pakiety wtyczek,
+# których klasy są tworzone przez refleksję / z manifestu (usługa GPS w tle, powiadomienia, aktualizacje).
+-keep class com.equimaps.capacitor_background_geolocation.** { *; }
+-keep class com.capacitorjs.plugins.localnotifications.** { *; }
+-keep class io.capawesome.capacitorjs.plugins.appupdate.** { *; }
