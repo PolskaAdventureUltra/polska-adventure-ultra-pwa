@@ -61,6 +61,7 @@ const TRANSLATIONS = {
     labelHr: "Śr. tętno (bpm)",
     labelSteps: "Kroki",
     importNoTime: "\n⏱ Ten plik zawiera tylko trasę, bez czasu i tętna. Wpisz czas ręcznie (FIT z zegarka ma komplet danych).",
+    importGpsLate: (min) => `\n⚠️ Zegarek złapał GPS dopiero ${min} min po starcie — w pliku GPX brakuje początku trasy, więc dystans i czas są zaniżone. Wczytaj plik FIT tego treningu (dystans i czas z zegarka).`,
     importNoSteps: "\n👣 Ten plik nie zawiera kroków. Wyeksportuj trening jako FIT albo wpisz kroki ręcznie.",
     updateText: "🆕 Nowa wersja PAU w Sklepie Google Play. Twoje treningi zostają na telefonie.",
     updateNowBtn: "AKTUALIZUJ",
@@ -343,6 +344,10 @@ const TRANSLATIONS = {
     planRoutingError: "Nie udało się wyznaczyć trasy po drogach (brak internetu lub punkt poza drogą) — ten odcinek jest linią prostą.",
     planNeedPoints: "Dodaj co najmniej 2 punkty na mapie.",
     promptRouteName: "Nazwa trasy:",
+    openFileAsTraining: (name) => `Otwarto plik „${name}”.\n\nOK = wczytaj jako TRENING (do Historii).\nAnuluj = inne opcje.`,
+    openFileAsRoute: (name) => `Wczytać „${name}” jako TRASĘ (zakładka Trasy, prowadzenie po trasie)?`,
+    openFileTooBig: "Plik jest za duży (ponad 20 MB).",
+    openFileError: "Nie udało się odczytać pliku. Zapisz go w telefonie i wczytaj przyciskiem w aplikacji.",
     defaultRouteName: "Moja trasa",
     routeSaved: "Trasa zapisana!",
     confirmDeleteRoute: "Usunąć tę trasę?",
@@ -647,6 +652,7 @@ const TRANSLATIONS = {
           <li><b>Huawei Health</b> (Huawei Watch): otwórz trening → ikona udostępniania/⋮ → „Eksportuj trasę” → GPX lub TCX (zależnie od wersji aplikacji i zegarka). Jeśli tej opcji nie ma: połącz Huawei Health ze Stravą (Ja → Udostępnianie danych i autoryzacja → Strava), a potem na strava.com otwórz trening → ⋯ → „Eksportuj GPX”.</li>
           <li><b>Strava</b> (www): otwórz trening → ⋯ → „Eksportuj GPX” — działa dla każdego zegarka zsynchronizowanego ze Stravą.</li>
           <li>W zakładce Trening kliknij kafelek „⌚ Trening z zegarka”, potem „WCZYTAJ PLIK GPX / TCX / FIT / KML”, wybierz plik, sprawdź dane i kliknij „ZAPISZ TRENING”. Trasa zapisze się razem z treningiem.</li>
+          <li><b>Aplikacja z Google Play (Android)</b>: plik możesz też wysłać prosto do PAU — w aplikacji zegarka Eksportuj → Udostępnij → <b>PAU</b>, albo w menedżerze plików „Otwórz za pomocą” → <b>PAU</b>. PAU zapyta, czy to trening, czy trasa.</li>
         </ul>
       </details>
       <details><summary>📋 Historia</summary>
@@ -824,6 +830,7 @@ const TRANSLATIONS = {
     labelHr: "Avg. heart rate (bpm)",
     labelSteps: "Steps",
     importNoTime: "\n⏱ This file has only the route, no time or heart rate. Enter the time manually (a FIT file from the watch has all the data).",
+    importGpsLate: (min) => `\n⚠️ The watch got a GPS fix only ${min} min after the start — the GPX file is missing the beginning of the route, so distance and time are too low. Load the FIT file of this training instead (distance and time from the watch).`,
     importNoSteps: "\n👣 This file has no steps. Export the training as FIT or enter the steps manually.",
     updateText: "🆕 New PAU version on Google Play. Your trainings stay on your phone.",
     updateNowBtn: "UPDATE",
@@ -1106,6 +1113,10 @@ const TRANSLATIONS = {
     planRoutingError: "Could not route along roads (no internet or point off-road) — this section is a straight line.",
     planNeedPoints: "Add at least 2 points on the map.",
     promptRouteName: "Route name:",
+    openFileAsTraining: (name) => `Opened file "${name}".\n\nOK = load as a TRAINING (to History).\nCancel = other options.`,
+    openFileAsRoute: (name) => `Load "${name}" as a ROUTE (Routes tab, route guidance)?`,
+    openFileTooBig: "The file is too large (over 20 MB).",
+    openFileError: "Could not read the file. Save it on the phone and load it with the button in the app.",
     defaultRouteName: "My route",
     routeSaved: "Route saved!",
     confirmDeleteRoute: "Delete this route?",
@@ -1410,6 +1421,7 @@ const TRANSLATIONS = {
           <li><b>Huawei Health</b> (Huawei Watch): open the workout → share icon/⋮ → “Export route” → GPX or TCX (depends on app and watch version). If it's missing: link Huawei Health with Strava (Me → Data sharing and authorization → Strava), then on strava.com open the activity → ⋯ → “Export GPX”.</li>
           <li><b>Strava</b> (web): open the activity → ⋯ → “Export GPX” — works for any watch synced with Strava.</li>
           <li>On the Training tab tap the “⌚ Training from watch” tile, then “LOAD GPX / TCX / FIT / KML FILE”, choose the file, check the data and tap “SAVE TRAINING”. The route is saved with the training.</li>
+          <li><b>Google Play app (Android)</b>: you can also send the file straight to PAU — in the watch app Export → Share → <b>PAU</b>, or in a file manager “Open with” → <b>PAU</b>. PAU asks whether it is a training or a route.</li>
         </ul>
       </details>
       <details><summary>📋 History</summary>
@@ -1647,7 +1659,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "131";
+const APP_BUILD = "133";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -1776,6 +1788,7 @@ function showMainApp() {
   if (rec) recInitMap();
   checkBackupReminder();
   handlePendingEventCode();
+  handlePendingNativeFile();
   renderAnnouncements();
 }
 
@@ -6096,6 +6109,52 @@ async function shareInviteText(subject, text) {
   }
 }
 
+// Plik otwarty w aplikacji natywnej („Otwórz za pomocą” / „Udostępnij” → PAU, Android).
+// MainActivity czyta plik i oddaje go przez window.PauNativeFile.take() (JSON {name, mime, data base64} albo {error}).
+// Obsługa dopiero po zalogowaniu PIN-em - jak link zaproszenia.
+let pendingNativeFile = null;
+function takeNativeFile() {
+  if (!window.PauNativeFile || typeof window.PauNativeFile.take !== "function") return;
+  let info = null;
+  try {
+    const raw = window.PauNativeFile.take();
+    if (!raw) return;
+    info = JSON.parse(raw);
+  } catch (e) {
+    info = { error: "read" };
+  }
+  pendingNativeFile = info;
+  if (document.getElementById("mainApp").style.display === "block") handlePendingNativeFile();
+}
+
+function handlePendingNativeFile() {
+  const info = pendingNativeFile;
+  if (!info) return;
+  pendingNativeFile = null;
+  const dict = t();
+  if (info.error || !info.data) {
+    alert(info.error === "too_big" ? dict.openFileTooBig : dict.openFileError);
+    return;
+  }
+  let file;
+  try {
+    const bin = atob(info.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    file = new File([bytes], info.name || "plik", { type: info.mime || "" });
+  } catch (e) {
+    alert(dict.openFileError);
+    return;
+  }
+  if (confirm(dict.openFileAsTraining(file.name))) {
+    showTab("train");
+    importTrainingFile(file);
+  } else if (confirm(dict.openFileAsRoute(file.name))) {
+    showTab("plan");
+    importRouteFile(file);
+  }
+}
+
 // Link zaproszenia ?wydarzenie=KOD - zapamiętany przy starcie, obsłużony po zalogowaniu PIN-em.
 let pendingEventCode = null;
 function takeEventCodeFromUrl() {
@@ -6529,7 +6588,35 @@ function activityTypeToDisc(type) {
   return null;
 }
 
-function parseGpx(xml) {
+// Start treningu zapisany osobno od punktów trasy: <metadata><time> (np. Garmin, Strava)
+// albo w nazwie (Suunto: „suuntoapp-Running-2026-12-14T04-32-25Z”, w metadanych i w nazwie pliku).
+function gpxDeclaredStart(xml, fileName) {
+  const meta = xml.getElementsByTagName("metadata")[0];
+  const timeEl = meta ? meta.getElementsByTagName("time")[0] : null;
+  if (timeEl) {
+    const d = new Date(timeEl.textContent);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const nameEl = meta ? meta.getElementsByTagName("name")[0] : null;
+  for (const src of [nameEl ? nameEl.textContent : "", fileName || ""]) {
+    const m = String(src).match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z/);
+    if (m) return new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`);
+  }
+  return null;
+}
+
+// Ile minut po starcie zegarek złapał GPS (pierwszy punkt trasy). 0 = bez opóźnienia albo nie wiadomo.
+// Zegarek liczy wtedy dystans z akcelerometru, ale do GPX trafiają tylko punkty z pozycją.
+const GPS_LATE_MIN_S = 120;
+function gpxGpsLateMin(xml, fileName, firstTimeText) {
+  const start = gpxDeclaredStart(xml, fileName);
+  const first = firstTimeText ? new Date(firstTimeText) : null;
+  if (!start || !first || Number.isNaN(first.getTime())) return 0;
+  const lagS = (first - start) / 1000;
+  return lagS >= GPS_LATE_MIN_S && lagS < 86400 ? Math.round(lagS / 60) : 0;
+}
+
+function parseGpx(xml, fileName) {
   const trkpts = Array.from(xml.getElementsByTagName("trkpt"));
   if (trkpts.length < 2) throw new Error(t().errNoGpxPoints);
 
@@ -6571,6 +6658,7 @@ function parseGpx(xml) {
     time: timeMin.toFixed(1),
     hr: avgHr ? String(Math.round(avgHr)) : "0",
     disc: gpxDiscipline(xml),
+    gpsLateMin: gpxGpsLateMin(xml, fileName, firstTimeEl ? firstTimeEl.textContent : ""),
     route: downsampleRoute(route, 200),
   };
 }
@@ -6880,7 +6968,7 @@ async function importTrainingFile(file) {
       }
       const isTcx = xml.getElementsByTagName("TrainingCenterDatabase").length > 0;
       const isKml = xml.documentElement && xml.documentElement.localName === "kml";
-      parsed = isTcx ? parseTcx(xml) : isKml ? parseKmlTraining(xml, file.name) : parseGpx(xml);
+      parsed = isTcx ? parseTcx(xml) : isKml ? parseKmlTraining(xml, file.name) : parseGpx(xml, file.name);
     }
 
     document.getElementById("date").value = parsed.date;
@@ -6896,7 +6984,7 @@ async function importTrainingFile(file) {
     updateTrainSaveRouteRow();
 
     const noSteps = STEP_DISCIPLINES.includes(parsed.disc) && !parsed.steps;
-    alert(t().importSuccess(parsed) + (parsed.noTime ? t().importNoTime : "") + (noSteps ? t().importNoSteps : ""));
+    alert(t().importSuccess(parsed) + (parsed.noTime ? t().importNoTime : "") + (parsed.gpsLateMin ? t().importGpsLate(parsed.gpsLateMin) : "") + (noSteps ? t().importNoSteps : ""));
   } catch (e) {
     alert(t().importError(e.message));
   }
@@ -8898,6 +8986,8 @@ function changePin() {
 // --- Inicjalizacja ---
 document.addEventListener("DOMContentLoaded", () => {
   takeEventCodeFromUrl();
+  takeNativeFile();
+  window.addEventListener("pau-native-file", takeNativeFile);
   // Logowanie podpinamy NAJPIERW - błąd w dalszej inicjalizacji nie może zablokować wejścia do aplikacji.
   document.getElementById("pinSubmit").addEventListener("click", tryLogin);
   document.getElementById("pinInput").addEventListener("keydown", (e) => {
