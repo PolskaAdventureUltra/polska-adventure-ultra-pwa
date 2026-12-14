@@ -344,6 +344,10 @@ const TRANSLATIONS = {
     planRoutingError: "Nie udało się wyznaczyć trasy po drogach (brak internetu lub punkt poza drogą) — ten odcinek jest linią prostą.",
     planNeedPoints: "Dodaj co najmniej 2 punkty na mapie.",
     promptRouteName: "Nazwa trasy:",
+    openFileAsTraining: (name) => `Otwarto plik „${name}”.\n\nOK = wczytaj jako TRENING (do Historii).\nAnuluj = inne opcje.`,
+    openFileAsRoute: (name) => `Wczytać „${name}” jako TRASĘ (zakładka Trasy, prowadzenie po trasie)?`,
+    openFileTooBig: "Plik jest za duży (ponad 20 MB).",
+    openFileError: "Nie udało się odczytać pliku. Zapisz go w telefonie i wczytaj przyciskiem w aplikacji.",
     defaultRouteName: "Moja trasa",
     routeSaved: "Trasa zapisana!",
     confirmDeleteRoute: "Usunąć tę trasę?",
@@ -648,6 +652,7 @@ const TRANSLATIONS = {
           <li><b>Huawei Health</b> (Huawei Watch): otwórz trening → ikona udostępniania/⋮ → „Eksportuj trasę” → GPX lub TCX (zależnie od wersji aplikacji i zegarka). Jeśli tej opcji nie ma: połącz Huawei Health ze Stravą (Ja → Udostępnianie danych i autoryzacja → Strava), a potem na strava.com otwórz trening → ⋯ → „Eksportuj GPX”.</li>
           <li><b>Strava</b> (www): otwórz trening → ⋯ → „Eksportuj GPX” — działa dla każdego zegarka zsynchronizowanego ze Stravą.</li>
           <li>W zakładce Trening kliknij kafelek „⌚ Trening z zegarka”, potem „WCZYTAJ PLIK GPX / TCX / FIT / KML”, wybierz plik, sprawdź dane i kliknij „ZAPISZ TRENING”. Trasa zapisze się razem z treningiem.</li>
+          <li><b>Aplikacja z Google Play (Android)</b>: plik możesz też wysłać prosto do PAU — w aplikacji zegarka Eksportuj → Udostępnij → <b>PAU</b>, albo w menedżerze plików „Otwórz za pomocą” → <b>PAU</b>. PAU zapyta, czy to trening, czy trasa.</li>
         </ul>
       </details>
       <details><summary>📋 Historia</summary>
@@ -1108,6 +1113,10 @@ const TRANSLATIONS = {
     planRoutingError: "Could not route along roads (no internet or point off-road) — this section is a straight line.",
     planNeedPoints: "Add at least 2 points on the map.",
     promptRouteName: "Route name:",
+    openFileAsTraining: (name) => `Opened file "${name}".\n\nOK = load as a TRAINING (to History).\nCancel = other options.`,
+    openFileAsRoute: (name) => `Load "${name}" as a ROUTE (Routes tab, route guidance)?`,
+    openFileTooBig: "The file is too large (over 20 MB).",
+    openFileError: "Could not read the file. Save it on the phone and load it with the button in the app.",
     defaultRouteName: "My route",
     routeSaved: "Route saved!",
     confirmDeleteRoute: "Delete this route?",
@@ -1412,6 +1421,7 @@ const TRANSLATIONS = {
           <li><b>Huawei Health</b> (Huawei Watch): open the workout → share icon/⋮ → “Export route” → GPX or TCX (depends on app and watch version). If it's missing: link Huawei Health with Strava (Me → Data sharing and authorization → Strava), then on strava.com open the activity → ⋯ → “Export GPX”.</li>
           <li><b>Strava</b> (web): open the activity → ⋯ → “Export GPX” — works for any watch synced with Strava.</li>
           <li>On the Training tab tap the “⌚ Training from watch” tile, then “LOAD GPX / TCX / FIT / KML FILE”, choose the file, check the data and tap “SAVE TRAINING”. The route is saved with the training.</li>
+          <li><b>Google Play app (Android)</b>: you can also send the file straight to PAU — in the watch app Export → Share → <b>PAU</b>, or in a file manager “Open with” → <b>PAU</b>. PAU asks whether it is a training or a route.</li>
         </ul>
       </details>
       <details><summary>📋 History</summary>
@@ -1649,7 +1659,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "132";
+const APP_BUILD = "133";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -1778,6 +1788,7 @@ function showMainApp() {
   if (rec) recInitMap();
   checkBackupReminder();
   handlePendingEventCode();
+  handlePendingNativeFile();
   renderAnnouncements();
 }
 
@@ -6098,6 +6109,52 @@ async function shareInviteText(subject, text) {
   }
 }
 
+// Plik otwarty w aplikacji natywnej („Otwórz za pomocą” / „Udostępnij” → PAU, Android).
+// MainActivity czyta plik i oddaje go przez window.PauNativeFile.take() (JSON {name, mime, data base64} albo {error}).
+// Obsługa dopiero po zalogowaniu PIN-em - jak link zaproszenia.
+let pendingNativeFile = null;
+function takeNativeFile() {
+  if (!window.PauNativeFile || typeof window.PauNativeFile.take !== "function") return;
+  let info = null;
+  try {
+    const raw = window.PauNativeFile.take();
+    if (!raw) return;
+    info = JSON.parse(raw);
+  } catch (e) {
+    info = { error: "read" };
+  }
+  pendingNativeFile = info;
+  if (document.getElementById("mainApp").style.display === "block") handlePendingNativeFile();
+}
+
+function handlePendingNativeFile() {
+  const info = pendingNativeFile;
+  if (!info) return;
+  pendingNativeFile = null;
+  const dict = t();
+  if (info.error || !info.data) {
+    alert(info.error === "too_big" ? dict.openFileTooBig : dict.openFileError);
+    return;
+  }
+  let file;
+  try {
+    const bin = atob(info.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    file = new File([bytes], info.name || "plik", { type: info.mime || "" });
+  } catch (e) {
+    alert(dict.openFileError);
+    return;
+  }
+  if (confirm(dict.openFileAsTraining(file.name))) {
+    showTab("train");
+    importTrainingFile(file);
+  } else if (confirm(dict.openFileAsRoute(file.name))) {
+    showTab("plan");
+    importRouteFile(file);
+  }
+}
+
 // Link zaproszenia ?wydarzenie=KOD - zapamiętany przy starcie, obsłużony po zalogowaniu PIN-em.
 let pendingEventCode = null;
 function takeEventCodeFromUrl() {
@@ -8929,6 +8986,8 @@ function changePin() {
 // --- Inicjalizacja ---
 document.addEventListener("DOMContentLoaded", () => {
   takeEventCodeFromUrl();
+  takeNativeFile();
+  window.addEventListener("pau-native-file", takeNativeFile);
   // Logowanie podpinamy NAJPIERW - błąd w dalszej inicjalizacji nie może zablokować wejścia do aplikacji.
   document.getElementById("pinSubmit").addEventListener("click", tryLogin);
   document.getElementById("pinInput").addEventListener("keydown", (e) => {
