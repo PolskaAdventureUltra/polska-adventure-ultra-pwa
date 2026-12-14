@@ -61,6 +61,7 @@ const TRANSLATIONS = {
     labelHr: "Śr. tętno (bpm)",
     labelSteps: "Kroki",
     importNoTime: "\n⏱ Ten plik zawiera tylko trasę, bez czasu i tętna. Wpisz czas ręcznie (FIT z zegarka ma komplet danych).",
+    importGpsLate: (min) => `\n⚠️ Zegarek złapał GPS dopiero ${min} min po starcie — w pliku GPX brakuje początku trasy, więc dystans i czas są zaniżone. Wczytaj plik FIT tego treningu (dystans i czas z zegarka).`,
     importNoSteps: "\n👣 Ten plik nie zawiera kroków. Wyeksportuj trening jako FIT albo wpisz kroki ręcznie.",
     updateText: "🆕 Nowa wersja PAU w Sklepie Google Play. Twoje treningi zostają na telefonie.",
     updateNowBtn: "AKTUALIZUJ",
@@ -824,6 +825,7 @@ const TRANSLATIONS = {
     labelHr: "Avg. heart rate (bpm)",
     labelSteps: "Steps",
     importNoTime: "\n⏱ This file has only the route, no time or heart rate. Enter the time manually (a FIT file from the watch has all the data).",
+    importGpsLate: (min) => `\n⚠️ The watch got a GPS fix only ${min} min after the start — the GPX file is missing the beginning of the route, so distance and time are too low. Load the FIT file of this training instead (distance and time from the watch).`,
     importNoSteps: "\n👣 This file has no steps. Export the training as FIT or enter the steps manually.",
     updateText: "🆕 New PAU version on Google Play. Your trainings stay on your phone.",
     updateNowBtn: "UPDATE",
@@ -1647,7 +1649,7 @@ function toggleLanguage() {
 // Przy KAŻDYM wydaniu podbij APP_BUILD tutaj i PAU_PAGE_BUILD w index.html (razem z CACHE_NAME).
 // Gdy się różnią, kasujemy tylko pamięć plików aplikacji (NIE dane - treningi są w localStorage)
 // i przeładowujemy raz, żeby pobrać spójną wersję.
-const APP_BUILD = "131";
+const APP_BUILD = "132";
 window.PAU_APP_BUILD = APP_BUILD;
 (function healMixedVersions() {
   if (window.PAU_PAGE_BUILD === APP_BUILD) return;
@@ -6529,7 +6531,35 @@ function activityTypeToDisc(type) {
   return null;
 }
 
-function parseGpx(xml) {
+// Start treningu zapisany osobno od punktów trasy: <metadata><time> (np. Garmin, Strava)
+// albo w nazwie (Suunto: „suuntoapp-Running-2026-12-14T04-32-25Z”, w metadanych i w nazwie pliku).
+function gpxDeclaredStart(xml, fileName) {
+  const meta = xml.getElementsByTagName("metadata")[0];
+  const timeEl = meta ? meta.getElementsByTagName("time")[0] : null;
+  if (timeEl) {
+    const d = new Date(timeEl.textContent);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  const nameEl = meta ? meta.getElementsByTagName("name")[0] : null;
+  for (const src of [nameEl ? nameEl.textContent : "", fileName || ""]) {
+    const m = String(src).match(/(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z/);
+    if (m) return new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`);
+  }
+  return null;
+}
+
+// Ile minut po starcie zegarek złapał GPS (pierwszy punkt trasy). 0 = bez opóźnienia albo nie wiadomo.
+// Zegarek liczy wtedy dystans z akcelerometru, ale do GPX trafiają tylko punkty z pozycją.
+const GPS_LATE_MIN_S = 120;
+function gpxGpsLateMin(xml, fileName, firstTimeText) {
+  const start = gpxDeclaredStart(xml, fileName);
+  const first = firstTimeText ? new Date(firstTimeText) : null;
+  if (!start || !first || Number.isNaN(first.getTime())) return 0;
+  const lagS = (first - start) / 1000;
+  return lagS >= GPS_LATE_MIN_S && lagS < 86400 ? Math.round(lagS / 60) : 0;
+}
+
+function parseGpx(xml, fileName) {
   const trkpts = Array.from(xml.getElementsByTagName("trkpt"));
   if (trkpts.length < 2) throw new Error(t().errNoGpxPoints);
 
@@ -6571,6 +6601,7 @@ function parseGpx(xml) {
     time: timeMin.toFixed(1),
     hr: avgHr ? String(Math.round(avgHr)) : "0",
     disc: gpxDiscipline(xml),
+    gpsLateMin: gpxGpsLateMin(xml, fileName, firstTimeEl ? firstTimeEl.textContent : ""),
     route: downsampleRoute(route, 200),
   };
 }
@@ -6880,7 +6911,7 @@ async function importTrainingFile(file) {
       }
       const isTcx = xml.getElementsByTagName("TrainingCenterDatabase").length > 0;
       const isKml = xml.documentElement && xml.documentElement.localName === "kml";
-      parsed = isTcx ? parseTcx(xml) : isKml ? parseKmlTraining(xml, file.name) : parseGpx(xml);
+      parsed = isTcx ? parseTcx(xml) : isKml ? parseKmlTraining(xml, file.name) : parseGpx(xml, file.name);
     }
 
     document.getElementById("date").value = parsed.date;
@@ -6896,7 +6927,7 @@ async function importTrainingFile(file) {
     updateTrainSaveRouteRow();
 
     const noSteps = STEP_DISCIPLINES.includes(parsed.disc) && !parsed.steps;
-    alert(t().importSuccess(parsed) + (parsed.noTime ? t().importNoTime : "") + (noSteps ? t().importNoSteps : ""));
+    alert(t().importSuccess(parsed) + (parsed.noTime ? t().importNoTime : "") + (parsed.gpsLateMin ? t().importGpsLate(parsed.gpsLateMin) : "") + (noSteps ? t().importNoSteps : ""));
   } catch (e) {
     alert(t().importError(e.message));
   }
